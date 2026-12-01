@@ -28,6 +28,8 @@ const sessionSchema = z.object({
   name: z.string().min(1),
   summary: z.string().min(1),
   description: z.string().min(1),
+  bookingPaused: z.boolean(),
+  availabilityNotice: z.string().nullable(),
   bookingDemo: bookingDemoSchema.nullable(),
   bookingMode: z.enum(["tickets", "appointment", "request"]).nullable(),
   image: z.object({
@@ -50,6 +52,8 @@ const catalogQuery = `{
     "name": title,
     summary,
     description,
+    availabilityNotice,
+    "bookingPaused": coalesce(bookingPaused, slug.current == "whisking-it-up"),
     bookingDemo { ..., "samplePrice": coalesce(samplePrice, 0) },
     "bookingMode": select(bookingSource.kind in ["tickets", "appointment", "request"] => bookingSource.kind, null),
     image {
@@ -81,8 +85,14 @@ export function onlineBooking({
   name,
   bookingDemo,
   bookingMode,
+  bookingPaused,
 }: z.infer<typeof sessionSchema>): DemoService | undefined {
-  if (!bookingDemo || id === onRequestSessionId || bookingMode === "request")
+  if (
+    bookingPaused ||
+    !bookingDemo ||
+    id === onRequestSessionId ||
+    bookingMode === "request"
+  )
     return;
   if (bookingMode || legacyBookingIds.has(id)) {
     return { ...bookingDemo, id, name, linked: bookingMode !== null };

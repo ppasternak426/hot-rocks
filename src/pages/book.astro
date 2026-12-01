@@ -23,7 +23,7 @@ const groups = sessionGroups
   }))
   .filter((group) => group.services.length > 0);
 const unconfiguredSessions = sessions.filter(
-  (session) => !onlineBooking(session),
+  (session) => !session.bookingPaused && !onlineBooking(session),
 );
 const bookingApi = import.meta.env.PUBLIC_BOOKING_API_URL;
 ---

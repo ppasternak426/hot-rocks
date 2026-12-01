@@ -58,9 +58,11 @@ const groups = sessionCategories
           {sessions.map((session) => {
             const { id, name, summary } = session;
             const facts = sessionComparison[id];
-            const booking = onlineBooking(session)
-              ? "Book online"
-              : "By enquiry";
+            const booking = session.bookingPaused
+              ? "Bookings paused"
+              : onlineBooking(session)
+                ? "Book online"
+                : "By enquiry";
             return (
               <li id={id} tabindex="-1">
                 <a

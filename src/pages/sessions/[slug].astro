@@ -41,20 +41,26 @@ if (paragraphs.length === 1 && sentences.length >= 4) {
       {[
         facts?.duration,
         facts?.format,
-        isByRequest ? "By enquiry" : "Book online",
+        session.bookingPaused
+          ? "Bookings paused"
+          : isByRequest
+            ? "By enquiry"
+            : "Book online",
       ]
         .filter(Boolean)
         .join(" · ")}
     </p>
     <div class="actions">
-      <a
-        class="button"
-        href={sitePath(
-          isByRequest ? "/visit/#contact" : `/book/?session=${session.id}`,
-        )}
-      >
-        {isByRequest ? "Enquire about this session" : "Book this session"}
-      </a>
+      {!session.bookingPaused && (
+        <a
+          class="button"
+          href={sitePath(
+            isByRequest ? "/visit/#contact" : `/book/?session=${session.id}`,
+          )}
+        >
+          {isByRequest ? "Enquire about this session" : "Book this session"}
+        </a>
+      )}
       <a
         class="text-link text-link-back"
         href={sitePath(`/sessions/#${session.id}`)}
@@ -67,6 +73,9 @@ if (paragraphs.length === 1 && sentences.length >= 4) {
     <div class="wrap session-story">
       <div class="session-story-copy">
         <h2 id="session-story-title">What to expect</h2>
+        {session.bookingPaused && session.availabilityNotice && (
+          <p>{session.availabilityNotice}</p>
+        )}
         {paragraphs.map((paragraph) => (
           <p>{paragraph}</p>
         ))}

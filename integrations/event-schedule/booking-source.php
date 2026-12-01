@@ -17,13 +17,16 @@ function bookingSource(string $service): ?array
     $documents = Http::acceptJson()->connectTimeout(2)->timeout(5)
         ->get('https://mdwbejwr.api.sanity.io/v2026-03-01/data/query/production', [
             'perspective' => 'published',
-            'query' => '*[_type == "saunaSession" && slug.current == $slug][0...2]{title, bookingSource, "limits": bookingDemo{minGuests, maxGuests}}',
+            'query' => '*[_type == "saunaSession" && slug.current == $slug][0...2]{title, bookingPaused, bookingSource, "limits": bookingDemo{minGuests, maxGuests}}',
             '$slug' => json_encode($service, JSON_THROW_ON_ERROR),
         ])->throw()->json('result');
     if (!is_array($documents) || count($documents) !== 1) {
         return null;
     }
     $document = $documents[0];
+    if ($document['bookingPaused'] ?? $service === 'whisking-it-up') {
+        return null;
+    }
     $source = $document['bookingSource'] ?? null;
     $booking = ['service' => $service, 'label' => $document['title'], 'events' => [], 'appointment' => null];
     if ($source === null) {
