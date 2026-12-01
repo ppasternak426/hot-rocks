@@ -37,6 +37,9 @@ jobs:
         with:
           bun-version: "1.4.5"
 
+      - name: Install dependencies for the root TypeScript configuration
+        run: bun install --frozen-lockfile
+
       - name: Build the bundled Sanity Studio
         working-directory: studio
         run: |
