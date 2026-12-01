@@ -20,9 +20,9 @@ This guide records the redesign setup for future maintainers and agents, includi
 | `aquatic-paleturquoise-albatross-43.hostingersite.com/hot-rocks-booking.php` | Existing test booking API. Both preview origins returned availability, and a Stripe sandbox checkout was created and cancelled from the new origin on 26 November 2026. |
 | [GitHub Pages preview](https://ppasternak426.github.io/hot-rocks/)           | Separate static preview; current deployed version unverified.                                                                                                           |
 | [GitHub repository](https://github.com/ppasternak426/hot-rocks)              | Preview rollout commit `abcee91` was deployed by [GitHub Actions](https://github.com/ppasternak426/hot-rocks/actions/runs/45899886922).                                 |
-| [Sanity project](https://www.sanity.io/manage/project/mdwbejwr)              | Project `mdwbejwr`, public dataset `production`. Both Studio addresses use this dataset.                                                                                |
+| [Sanity project](https://www.sanity.io/manage/project/mdwbejwr)              | Project `mdwbejwr`, public dataset `production`. The custom Studio and Astro preview use this dataset.                                                                  |
 
-The earlier Astro hostname `tender-palegoldenrod-porcupine-90.hostingersite.com` and Studio hostname `sunny-mediumvioletred-turkey-87.hostingersite.com` are retained during verification. Hostinger serves the DNS zone and Names.co.uk is the registrar. The hPanel DNS editor works for this external domain even when the connector DNS endpoint denies access.
+On 1 December 2026, hPanel no longer listed the obsolete Astro site `tender-palegoldenrod-porcupine-90.hostingersite.com` or the obsolete Studio site `sunny-mediumvioletred-turkey-87.hostingersite.com`. Both old URLs returned HTTP 403. The custom preview, custom Studio and `aquatic-…` booking backend stayed in service. Hostinger serves the DNS zone and Names.co.uk is the registrar. The hPanel DNS editor works for this external domain even when the connector DNS endpoint denies access.
 
 The connector returned 404 when creating the custom preview site. The signed-in hPanel successfully provisioned all three domains through **Websites → Create site → PHP/HTML website → use existing domain → Start empty**. Hostinger added the corresponding DNS records and issued certificates. Verify public DNS and HTTPS after provisioning. The three new sites send `X-Robots-Tag: noindex`, and Studio and Schedule rely on their own sign-in for editor and admin access.
 
@@ -32,7 +32,11 @@ Run the Studio locally and check its build using the commands in the [README](..
 
 Build the Hostinger Studio with `bun run build --no-auto-updates` in `studio/` to bundle the locked Studio version. Keep the web root’s single-page fallback to `index.html` and `X-Robots-Tag: noindex`. The Sanity CORS list allows authenticated requests from `https://sanity.thehotrockssauna.co.uk`.
 
+The manual [Studio deploy workflow](../.github/workflows/deploy-hostinger-studio.yml) builds `studio/` from `main` and targets only `sanity.thehotrockssauna.co.uk`. It uses `HOSTINGER_API_TOKEN` from the existing `hostinger-preview` GitHub Actions environment. After the workflow is on `main`, run **Deploy Sanity Studio to Hostinger** in GitHub Actions. Its first hosted run is unverified. The Astro preview and the Studio use the same Sanity project and dataset. Astro reads published content directly from Sanity at build time, so run the separate Astro preview workflow when published content or site rendering changes.
+
 The first auto-updating build served HTML but rendered blank in Chrome. The bundled build loaded the existing project content. For a redeploy, package `studio/dist/` with `index.html` and the hosting rules at the archive root, then verify that `/structure` opens and renders the document list while signed in. An HTTP 200 from the Studio shell alone misses this failure.
+
+On 1 December 2026, the bundled Studio was redeployed through the site’s File Manager. The signed-in session editor showed **Pause online booking** and **Availability notice**. The `/structure` route served the built HTML after switching the web root to an Apache rewrite rule, with `X-Robots-Tag: noindex` still present. The live preview booking page also used the expected `aquatic-…` endpoint, which returned availability for the preview origin.
 
 ## Event Schedule and Stripe
 

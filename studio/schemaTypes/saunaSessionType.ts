@@ -39,6 +39,20 @@ export const saunaSessionType = defineType({
       validation: (rule) => rule.required(),
     }),
     defineField({
+      name: 'bookingPaused',
+      title: 'Pause online booking',
+      description:
+        'Keep the session visible in the catalogue. Explicitly turn this off to reopen Whisking It Up, which defaults to paused.',
+      type: 'boolean',
+    }),
+    defineField({
+      name: 'availabilityNotice',
+      title: 'Availability notice',
+      description: 'Shown above the full session description while online booking is paused.',
+      type: 'text',
+      rows: 2,
+    }),
+    defineField({
       name: 'bookingSource',
       title: 'Booking source',
       description: 'Link this session to inventory in Event Schedule.',
