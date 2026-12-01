@@ -44,11 +44,10 @@ function bookingAppointment(array $booking): ?AppointmentType
     $type = AppointmentType::query()->where('role_id', bookingSchedule(FOREST_SCHEDULE)->id)
         ->where('slug', $booking['appointment'] ?? 'forest-view-private')
         ->where('is_active', true)->where('is_deleted', false)->first();
-    if (!$type || $type->requires_approval) {
+    if (!$type || $type->requires_approval || (float) $type->price <= 0 || $type->currency_code !== 'GBP') {
         return null;
     }
-    if (!$booking['legacy'] && ((float) $type->price <= 0 || $type->currency_code !== 'GBP'
-        || (int) $type->capacity !== 1 || $type->require_phone
+    if (!$booking['legacy'] && ((int) $type->capacity !== 1 || $type->require_phone
         || array_filter($type->custom_fields ?? [], static fn ($field) => !empty($field['required'])))) {
         return null;
     }
@@ -112,7 +111,7 @@ function availability(array $booking, int $guests): array
                         'date' => $date,
                         'time' => $start->format('H:i'),
                         'remaining' => $booking['max'],
-                        'amount' => (int) round(100 * ($booking['legacy'] ? FOREST_TEST_PRICE : (float) $type->price)),
+                        'amount' => (int) round(100 * (float) $type->price),
                     ];
                 }
             }

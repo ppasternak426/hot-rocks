@@ -5,7 +5,6 @@ import view from "../assets/home/lough-neagh-sauna.jpg";
 import {
   bookingSteps,
   formatSampleDuration,
-  formatSamplePrice,
   sessionGroups,
 } from "../data/booking-demo";
 import SiteLayout from "../layouts/SiteLayout.astro";
@@ -93,7 +92,7 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API_URL;
             <legend class="sr-only">Choose a session</legend>
             <h2 tabindex="-1">Choose a session</h2>
             <p class="booking-lede">
-              Choose the sauna session you’d like to book.
+              Choose a session, then select a time to see the total.
             </p>
             {groups.map(({ label, services }) => (
               <fieldset class="booking-service-group">
@@ -113,14 +112,6 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API_URL;
                         {service.note && <> · {service.note}</>}
                       </span>
                     </span>
-                    {!service.linked && (
-                      <span class="booking-price">
-                        <strong>
-                          {formatSamplePrice(service.samplePrice)}
-                        </strong>
-                        <span>per {service.billing}</span>
-                      </span>
-                    )}
                   </label>
                 ))}
               </fieldset>

@@ -195,7 +195,7 @@ button.booking-progress-entry:focus-visible {
 
 .booking-service {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 0.6rem;
   align-items: start;
   min-height: 52px;
@@ -229,24 +229,16 @@ button.booking-progress-entry:focus-visible {
   outline-offset: 2px;
 }
 
-.booking-service-name,
-.booking-price {
+.booking-service-name {
   display: grid;
   align-content: start;
   gap: 0.125rem;
 }
 
 .booking-service-name span,
-.booking-price span,
 .booking-field small {
   color: var(--walnut);
   font-size: 0.875rem;
-}
-
-.booking-price {
-  text-align: right;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
 }
 
 .booking-field-short {

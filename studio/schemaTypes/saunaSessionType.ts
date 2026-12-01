@@ -118,7 +118,7 @@ export const saunaSessionType = defineType({
       name: 'bookingDemo',
       title: 'Booking details',
       description:
-        'Set the category and guest limits. For linked sessions, Event Schedule supplies the checkout price.',
+        'Set the category and guest limits. Manage prices in Event Schedule.',
       type: 'object',
       fields: [
         defineField({
@@ -139,24 +139,6 @@ export const saunaSessionType = defineType({
           title: 'Duration in minutes',
           type: 'number',
           validation: (rule) => rule.required().integer().min(1),
-        }),
-        defineField({
-          name: 'samplePrice',
-          title: 'Legacy price in pence',
-          hidden: ({document}) => Boolean(document?.bookingSource),
-          type: 'number',
-          validation: (rule) => rule.integer().min(0),
-        }),
-        defineField({
-          name: 'billing',
-          type: 'string',
-          options: {
-            list: [
-              {title: 'Per person', value: 'person'},
-              {title: 'Per group', value: 'group'},
-            ],
-          },
-          validation: (rule) => rule.required(),
         }),
         defineField({
           name: 'minGuests',

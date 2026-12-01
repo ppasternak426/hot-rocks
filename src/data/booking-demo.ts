@@ -18,7 +18,7 @@ const currency = new Intl.NumberFormat("en-GB", {
   currency: "GBP",
 });
 
-export function formatSamplePrice(pence: number) {
+export function formatBookingPrice(pence: number) {
   return currency.format(pence / 100);
 }
 

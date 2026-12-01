@@ -1,4 +1,4 @@
-import { bookingSteps, formatSamplePrice } from "../data/booking-demo";
+import { bookingSteps, formatBookingPrice } from "../data/booking-demo";
 import type { DemoService as Service } from "../data/sessions";
 import { enhanceGuestSelector } from "./booking-guests";
 import {
@@ -15,7 +15,7 @@ interface Slot {
   date: string;
   time: string;
   remaining: number;
-  amount?: number;
+  amount: number;
 }
 
 interface Selection {
@@ -47,8 +47,6 @@ const nextLabel: Record<Step, string> = {
   payment: "",
 };
 const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const estimatedTotal = (service: Service, guests: number) =>
-  service.samplePrice * (service.billing === "person" ? guests : 1);
 
 const asDate = (date: string) => new Date(`${date}T12:00:00Z`);
 const isoDate = (date: Date) => date.toISOString().slice(0, 10);
@@ -75,10 +73,10 @@ function isSlot(item: unknown): item is Slot {
     "remaining" in item &&
     typeof item.remaining === "number" &&
     Number.isInteger(item.remaining) &&
-    (!("amount" in item) ||
-      (typeof item.amount === "number" &&
-        Number.isSafeInteger(item.amount) &&
-        item.amount > 0))
+    "amount" in item &&
+    typeof item.amount === "number" &&
+    Number.isSafeInteger(item.amount) &&
+    item.amount > 0
   );
 }
 
@@ -367,10 +365,8 @@ function initialiseBooking(form: HTMLFormElement) {
     get<HTMLElement>("[data-booking-empty]").hidden = Boolean(service);
     get<HTMLElement>("[data-booking-totals]").hidden = !slot;
     if (slot && service && count) {
-      get("[data-booking-total]").textContent = formatSamplePrice(
-        (active === "time" ? undefined : quotedTotal) ??
-          slot.amount ??
-          estimatedTotal(service, count),
+      get("[data-booking-total]").textContent = formatBookingPrice(
+        (active === "time" ? undefined : quotedTotal) ?? slot.amount,
       );
     }
   }
@@ -599,6 +595,7 @@ function initialiseBooking(form: HTMLFormElement) {
               date: visit.date,
               time: visit.time,
               remaining: 0,
+              amount: visit.amount,
             },
           };
           quotedTotal = visit.amount;
@@ -649,10 +646,7 @@ function initialiseBooking(form: HTMLFormElement) {
       name: name.value.trim(),
       email: email.value.trim(),
       action: "checkout",
-      amount:
-        quotedTotal ??
-        reservation.slot.amount ??
-        estimatedTotal(reservation.service, reservation.guests),
+      amount: quotedTotal ?? reservation.slot.amount,
     };
     const fingerprint = JSON.stringify(input);
     if (requestFingerprint !== fingerprint) attempt = crypto.randomUUID();
@@ -685,7 +679,7 @@ function initialiseBooking(form: HTMLFormElement) {
         if (typeof updatedAmount === "number") {
           quotedTotal = updatedAmount;
           renderSummary();
-          submitError.textContent = `The total changed to ${formatSamplePrice(updatedAmount)}. Review the updated total before continuing.`;
+          submitError.textContent = `The total changed to ${formatBookingPrice(updatedAmount)}. Review the updated total before continuing.`;
           submitError.hidden = false;
           return;
         }

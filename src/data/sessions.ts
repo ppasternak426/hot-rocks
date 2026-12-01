@@ -6,8 +6,6 @@ const bookingDemoSchema = z
   .object({
     group: z.enum(["shared", "guided", "private"]),
     minutes: z.number().int().positive(),
-    samplePrice: z.number().int().nonnegative(),
-    billing: z.enum(["person", "group"]),
     minGuests: z.number().int().positive(),
     maxGuests: z.number().int().positive(),
     note: z.string().optional(),
@@ -19,7 +17,6 @@ const bookingDemoSchema = z
 export type DemoService = z.infer<typeof bookingDemoSchema> & {
   id: string;
   name: string;
-  linked: boolean;
 };
 
 const sessionSchema = z.object({
@@ -54,7 +51,7 @@ const catalogQuery = `{
     description,
     availabilityNotice,
     "bookingPaused": coalesce(bookingPaused, slug.current == "whisking-it-up"),
-    bookingDemo { ..., "samplePrice": coalesce(samplePrice, 0) },
+    bookingDemo { group, minutes, minGuests, maxGuests, "note": coalesce(note, "") },
     "bookingMode": select(bookingSource.kind in ["tickets", "appointment", "request"] => bookingSource.kind, null),
     image {
       alt,
@@ -95,7 +92,7 @@ export function onlineBooking({
   )
     return;
   if (bookingMode || legacyBookingIds.has(id)) {
-    return { ...bookingDemo, id, name, linked: bookingMode !== null };
+    return { ...bookingDemo, id, name };
   }
 }
 

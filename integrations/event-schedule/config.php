@@ -10,7 +10,6 @@ const CHECKOUT_WINDOW_MINUTES = 35;
 const FOREST_SCHEDULE = 'hot-rocks-forest-view-preview';
 const LOUGH_SCHEDULE = 'hot-rocks-lough-view-preview';
 const FOREST_SERVICE = 'private';
-const FOREST_TEST_PRICE = 115;
 const PACKAGE_SERVICE = 'sauna-and-steak-for-two';
 const PACKAGE_ADDON = 'Steak for two package';
 const BOOKING_HORIZON = 90;

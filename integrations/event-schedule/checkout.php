@@ -71,10 +71,6 @@ function reservePreviewSale(array $booking, int $guests, string $slot, string $n
     }
 
     // The public preview hands off to Stripe directly, so it does not need the appointment API's emailed pay link.
-    // Stamp the preview price on the new sale without saving a change to the installed appointment type.
-    if ($booking['legacy']) {
-        $type->price = FOREST_TEST_PRICE;
-    }
     $type->payment_method = 'stripe';
     try {
         $sale = app(AppointmentService::class)->book($type, $role, [
