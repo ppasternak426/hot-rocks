@@ -12,9 +12,15 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 
-require dirname(__DIR__).'/hot-rocks-booking/application.php';
-require dirname(__DIR__).'/hot-rocks-booking/booking-source.php';
-require dirname(__DIR__).'/hot-rocks-booking/checkout.php';
+$bookingDirectory = defined('HOT_ROCKS_FINAL_SCHEDULE') ? __DIR__ : dirname(__DIR__).'/hot-rocks-booking';
+require $bookingDirectory.'/application.php';
+require $bookingDirectory.'/booking-source.php';
+require $bookingDirectory.'/checkout.php';
+if (defined('HOT_ROCKS_FINAL_SCHEDULE')) {
+    require __DIR__.'/final-inventory.php';
+    require __DIR__.'/final-capacity.php';
+    require __DIR__.'/final-checkout.php';
+}
 
 function sendJson(array $data, int $status = 200): never
 {
@@ -89,6 +95,7 @@ function occurrence(Event $event, CarbonImmutable $day, array $booking, int $not
 
 function availability(array $booking, int $guests): array
 {
+    $final = defined('HOT_ROCKS_FINAL_SCHEDULE');
     $today = CarbonImmutable::today(BOOKING_TIMEZONE);
     $horizon = $today->addDays(BOOKING_HORIZON);
     if ($booking['kind'] === 'appointment') {
@@ -103,7 +110,7 @@ function availability(array $booking, int $guests): array
             foreach ($result['days'] as $date => $windows) {
                 foreach ($windows as $window) {
                     $start = CarbonImmutable::parse($window['utc'])->setTimezone(BOOKING_TIMEZONE);
-                    if ($start->lte($earliest)) {
+                    if ($final ? !finalForestStartAllowed($start, time()) : $start->lte($earliest)) {
                         continue;
                     }
                     $slots[] = [
@@ -121,11 +128,21 @@ function availability(array $booking, int $guests): array
     }
 
     $slots = [];
+    $sharedSeries = $final && $booking['service'] !== 'rituals' ? finalSharedSeries() : [];
+    $occupancyByDate = [];
     foreach (findSeries($booking) as $event) {
         for ($day = $today; $day->lt($horizon); $day = $day->addDay()) {
-            $slot = occurrence($event, $day, $booking, CHECKOUT_WINDOW_MINUTES);
+            if ($final && $day->toDateString() < FINAL_OPENING_DATE) {
+                continue;
+            }
+            $slot = occurrence($event, $day, $booking, $final ? FINAL_TICKET_NOTICE_MINUTES : CHECKOUT_WINDOW_MINUTES);
+            if ($slot && $final) {
+                $occupancy = $occupancyByDate[$slot['date']] ??= finalSharedOccupancy($sharedSeries, $day);
+                $slot['remaining'] = finalSlotRemaining($event, $booking, $day, $slot['remaining'], $occupancy);
+            }
             if ($slot && $slot['remaining'] >= $guests) {
-                $ticketTotal = $event->tickets->first()->lineSubtotalAfterVolumeDiscount($guests);
+                $quantity = $final ? finalTicketsPerOrder($booking['service'], $guests) : $guests;
+                $ticketTotal = $event->tickets->first()->lineSubtotalAfterVolumeDiscount($quantity);
                 $addon = $booking['addonName'] === null ? null : $event->addons->firstWhere('type', $booking['addonName']);
                 $slot['amount'] = (int) round(100 * ($ticketTotal + (float) ($addon?->price ?? 0)));
                 if ($slot['amount'] > 0) {
@@ -156,6 +173,7 @@ function reserve(array $booking, int $guests, string $slot, string $name, string
         $request->headers->set('Idempotency-Key', $attempt);
         $response = app(ApiAppointmentController::class)->book($request, UrlUtils::encodeId($type->id));
     } else {
+        $final = defined('HOT_ROCKS_FINAL_SCHEDULE');
         $addonName = $booking['addonName'];
         [$eventId, $date] = array_pad(explode(':', $slot, 2), 2, '');
         $event = collect(findSeries($booking))->first(static fn (Event $event) => UrlUtils::encodeId($event->id) === $eventId);
@@ -166,6 +184,13 @@ function reserve(array $booking, int $guests, string $slot, string $name, string
         }
 
         $current = occurrence($event, $day, $booking, $noticeMinutes);
+        if ($current && $final) {
+            if ($date < FINAL_OPENING_DATE) {
+                return [409, []];
+            }
+            $occupancy = $booking['service'] === 'rituals' ? [] : finalSharedOccupancy(finalSharedSeries(), $day);
+            $current['remaining'] = finalSlotRemaining($event, $booking, $day, $current['remaining'], $occupancy);
+        }
         if (!$current || $current['remaining'] < $guests) {
             return [409, []];
         }
@@ -175,7 +200,7 @@ function reserve(array $booking, int $guests, string $slot, string $name, string
             'event_date' => $date,
             'name' => $name,
             'email' => $email,
-            'tickets' => [UrlUtils::encodeId($event->tickets->first()->id) => $guests],
+            'tickets' => [UrlUtils::encodeId($event->tickets->first()->id) => $final ? finalTicketsPerOrder($booking['service'], $guests) : $guests],
         ];
         if ($addonName !== null) {
             $fields['addons'] = [UrlUtils::encodeId($event->addons->firstWhere('type', $addonName)->id) => 1];
@@ -246,7 +271,9 @@ try {
             sendJson(['error' => 'Invalid booking reference.'], 422);
         }
         eventScheduleApp();
-        [$status, $result] = previewPaymentStatus($attempt, $action === 'cancel_checkout');
+        [$status, $result] = defined('HOT_ROCKS_FINAL_SCHEDULE')
+            ? finalPaymentStatus($attempt, $action === 'cancel_checkout')
+            : previewPaymentStatus($attempt, $action === 'cancel_checkout');
         sendJson($result, $status);
     }
     $service = $data['service'] ?? null;
@@ -287,7 +314,9 @@ try {
         if (!is_int($amount) || $amount < 0) {
             sendJson(['error' => 'Invalid test checkout.'], 422);
         }
-        [$status, $result] = startPreviewCheckout($booking, $guests, $slot, $name, $email, $attempt, $amount, $origin);
+        [$status, $result] = defined('HOT_ROCKS_FINAL_SCHEDULE')
+            ? startFinalCheckout($booking, $guests, $slot, $name, $email, $attempt, $amount, $origin)
+            : startPreviewCheckout($booking, $guests, $slot, $name, $email, $attempt, $amount, $origin);
         sendJson($result, $status);
     }
     if ($action !== 'reserve' || !$booking['legacy']) {

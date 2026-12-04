@@ -2,12 +2,16 @@
 declare(strict_types=1);
 
 const PREVIEW_ORIGIN = 'https://tender-palegoldenrod-porcupine-90.hostingersite.com';
-const PREVIEW_ORIGINS = [PREVIEW_ORIGIN, 'https://preview.thehotrockssauna.co.uk'];
-const PREVIEW_HOST = 'aquatic-paleturquoise-albatross-43.hostingersite.com';
+define('PREVIEW_ORIGINS', defined('HOT_ROCKS_FINAL_SCHEDULE')
+    ? ['https://preview.thehotrockssauna.co.uk']
+    : [PREVIEW_ORIGIN, 'https://preview.thehotrockssauna.co.uk']);
+define('PREVIEW_HOST', defined('HOT_ROCKS_FINAL_SCHEDULE')
+    ? 'schedule.thehotrockssauna.co.uk'
+    : 'aquatic-paleturquoise-albatross-43.hostingersite.com');
 const BOOKING_TIMEZONE = 'Europe/London';
-const SHARED_SCHEDULE = 'hot-rocks-sauna-preview';
+define('SHARED_SCHEDULE', defined('HOT_ROCKS_FINAL_SCHEDULE') ? 'hot-rocks-sauna' : 'hot-rocks-sauna-preview');
 const CHECKOUT_WINDOW_MINUTES = 35;
-const FOREST_SCHEDULE = 'hot-rocks-forest-view-preview';
+define('FOREST_SCHEDULE', defined('HOT_ROCKS_FINAL_SCHEDULE') ? 'hot-rocks-forest-view' : 'hot-rocks-forest-view-preview');
 const LOUGH_SCHEDULE = 'hot-rocks-lough-view-preview';
 const FOREST_SERVICE = 'private';
 const PACKAGE_SERVICE = 'sauna-and-steak-for-two';

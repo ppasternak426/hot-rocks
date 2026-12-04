@@ -27,6 +27,9 @@ function bookingSource(string $service): ?array
     if ($document['bookingPaused'] ?? $service === 'whisking-it-up') {
         return null;
     }
+    if (defined('HOT_ROCKS_FINAL_SCHEDULE')) {
+        return finalBookingSource($service, $document);
+    }
     $source = $document['bookingSource'] ?? null;
     $booking = ['service' => $service, 'label' => $document['title'], 'events' => [], 'appointment' => null];
     if ($source === null) {

@@ -1,0 +1,246 @@
+<?php
+declare(strict_types=1);
+
+use App\Models\Role;
+use App\Models\Sale;
+use App\Services\SaleSettlementService;
+use App\Utils\UrlUtils;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Stripe\Checkout\Session;
+use Stripe\Exception\InvalidRequestException;
+use Stripe\PaymentIntent;
+use Stripe\StripeClient;
+
+const FINAL_CHECKOUT_TABLE = 'hot_rocks_checkouts';
+
+function finalCheckoutLock(string $attempt)
+{
+    return Cache::store('database')->lock('hot-rocks-final-checkout:'.$attempt, 180);
+}
+
+function finalCheckoutRecord(string $attempt): ?object
+{
+    return DB::table(FINAL_CHECKOUT_TABLE)->where('attempt', $attempt)->first();
+}
+
+function verifyFinalSession(Session $session, object $record): void
+{
+    $visit = json_decode($record->visit, true, flags: JSON_THROW_ON_ERROR);
+    if ($session->livemode !== false || $session->currency !== 'gbp' || $session->amount_total !== $visit['amount']
+        || ($session->metadata->hot_rocks_attempt ?? null) !== $record->attempt
+        || ($session->metadata->hot_rocks_sale ?? null) !== UrlUtils::encodeId($record->sale_id)
+        || ($record->session_id && $record->session_id !== $session->id)) {
+        throw new RuntimeException('Unexpected final checkout session');
+    }
+}
+
+function reserveFinalCheckout(array $booking, int $guests, string $slot, string $name, string $email, string $attempt, int $expectedAmount, string $fingerprint): ?object
+{
+    return DB::transaction(static function () use ($booking, $guests, $slot, $name, $email, $attempt, $expectedAmount, $fingerprint) {
+        $forest = $booking['kind'] === 'appointment';
+        // All tickets for the shared sauna serialize on the same row. The stock snapshot is read after locking.
+        Role::query()->where('subdomain', $forest ? FOREST_SCHEDULE : SHARED_SCHEDULE)
+            ->where('is_deleted', false)->lockForUpdate()->firstOrFail();
+        $sale = reservePreviewSale($booking, $guests, $slot, $name, $email, $attempt);
+        if (!$sale) {
+            return null;
+        }
+        $event = $sale->event;
+        $amount = (int) round((float) $sale->payment_amount * 100);
+        if ($sale->status !== 'unpaid' || $amount <= 0 || strtoupper($event->ticket_currency_code) !== 'GBP') {
+            throw new RuntimeException('Final checkout must use an unpaid GBP sale');
+        }
+        if ($amount !== $expectedAmount) {
+            throw new PreviewPriceChanged($amount);
+        }
+        $date = $sale->event_date;
+        $start = $event->getStartDateTime($date, true, BOOKING_TIMEZONE);
+        $created = time();
+        $end = min(finalBookingDeadline($start->getTimestamp(), $forest), $created + CHECKOUT_WINDOW_MINUTES * 60);
+        if ($end <= $created) {
+            throw new FinalCheckoutClosed();
+        }
+        $sale->payment_method = 'stripe';
+        $sale->save();
+
+        DB::table(FINAL_CHECKOUT_TABLE)->insert([
+            'attempt' => $attempt,
+            'sale_id' => $sale->id,
+            'fingerprint' => $fingerprint,
+            'created_at' => $created,
+            'expires_at' => $end,
+            'visit' => json_encode([
+                'service' => $booking['service'], 'slot' => $slot, 'date' => $date,
+                'time' => $start->format('H:i'), 'guests' => $guests, 'amount' => $amount,
+            ], JSON_THROW_ON_ERROR),
+        ]);
+
+        return finalCheckoutRecord($attempt);
+    });
+}
+
+final class FinalCheckoutClosed extends RuntimeException {}
+
+function startFinalCheckout(array $booking, int $guests, string $slot, string $name, string $email, string $attempt, int $expectedAmount, string $origin): array
+{
+    $stripe = previewStripe();
+    $fingerprint = hash('sha256', json_encode([$booking['service'], $guests, $slot, $name, $email, $expectedAmount], JSON_THROW_ON_ERROR));
+
+    return finalCheckoutLock($attempt)->block(5, static function () use ($stripe, $booking, $guests, $slot, $name, $email, $attempt, $expectedAmount, $origin, $fingerprint) {
+        try {
+            $record = finalCheckoutRecord($attempt) ?? reserveFinalCheckout($booking, $guests, $slot, $name, $email, $attempt, $expectedAmount, $fingerprint);
+        } catch (PreviewPriceChanged $error) {
+            return [409, ['amount' => $error->amount]];
+        } catch (FinalCheckoutClosed) {
+            return [409, ['checkoutExpired' => true]];
+        }
+        if (!$record) {
+            return [409, []];
+        }
+        if (!hash_equals($record->fingerprint, $fingerprint)) {
+            return [422, []];
+        }
+        if ($record->finished || $record->cancel_requested || $record->expires_at <= time()) {
+            return [200, ['checkStatus' => true]];
+        }
+
+        if ($record->session_id) {
+            $session = $stripe->checkout->sessions->retrieve($record->session_id);
+        } else {
+            $return = $origin.'/book/?booking='.$attempt.'&checkout=';
+            $session = $stripe->checkout->sessions->create([
+                'mode' => 'payment',
+                'payment_method_types' => ['card'],
+                'adaptive_pricing' => ['enabled' => false],
+                'customer_email' => $email,
+                // Stripe requires at least 30 minutes at creation. Reconciliation explicitly closes sooner when needed.
+                'expires_at' => $record->created_at + CHECKOUT_WINDOW_MINUTES * 60,
+                'success_url' => $return.'return',
+                'cancel_url' => $return.'cancel',
+                'metadata' => ['hot_rocks_attempt' => $attempt, 'hot_rocks_sale' => UrlUtils::encodeId($record->sale_id)],
+                'payment_intent_data' => ['capture_method' => 'manual'],
+                'line_items' => [[
+                    'price_data' => [
+                        'currency' => 'gbp',
+                        'unit_amount' => $expectedAmount,
+                        'product_data' => ['name' => $booking['label'].' (test booking)'],
+                    ],
+                    'quantity' => 1,
+                ]],
+            ], ['idempotency_key' => 'hot-rocks-final-'.$attempt]);
+            verifyFinalSession($session, $record);
+            DB::table(FINAL_CHECKOUT_TABLE)->where('attempt', $attempt)->update(['session_id' => $session->id]);
+        }
+        verifyFinalSession($session, $record);
+
+        return $session->status === 'open' && $session->url && $record->expires_at > time()
+            ? [201, ['checkoutUrl' => $session->url]]
+            : [200, ['checkStatus' => true]];
+    });
+}
+
+function finishFinalCheckout(object $record, Sale $sale, string $status): void
+{
+    DB::transaction(static function () use ($record, $sale, $status): void {
+        $sale = Sale::query()->lockForUpdate()->findOrFail($sale->id);
+        if ($status !== 'paid' && $sale->status === 'unpaid') {
+            $sale->status = $status;
+            $sale->save();
+        }
+        DB::table(FINAL_CHECKOUT_TABLE)->where('attempt', $record->attempt)->update(['finished' => true]);
+    });
+}
+
+function reconcileFinalSession(StripeClient $stripe, object $record, Sale $sale, ?int $completedAt): void
+{
+    $shouldClose = $record->cancel_requested || time() >= $record->expires_at;
+    $closedStatus = $record->cancel_requested ? 'cancelled' : 'expired';
+    if (!$record->session_id) {
+        // A timed-out Stripe create may have succeeded. Hold stock until any such session has expired.
+        if ($shouldClose && time() > $record->created_at + CHECKOUT_WINDOW_MINUTES * 60) {
+            finishFinalCheckout($record, $sale, $closedStatus);
+        }
+        return;
+    }
+
+    $sessions = $stripe->checkout->sessions;
+    $session = $sessions->retrieve($record->session_id, ['expand' => ['payment_intent']]);
+    verifyFinalSession($session, $record);
+    if ($session->status === 'open' && $shouldClose) {
+        try {
+            $sessions->expire($session->id);
+        } catch (InvalidRequestException) {
+            // The customer may have completed authorization while expiry was sent.
+        }
+        $session = $sessions->retrieve($record->session_id, ['expand' => ['payment_intent']]);
+        verifyFinalSession($session, $record);
+    }
+    if ($session->status === 'expired') {
+        finishFinalCheckout($record, $sale, $closedStatus);
+        return;
+    }
+    $intent = $session->payment_intent;
+    if ($session->status !== 'complete' || !$intent instanceof PaymentIntent) {
+        return;
+    }
+    $visit = json_decode($record->visit, true, flags: JSON_THROW_ON_ERROR);
+    if ($intent->livemode !== false || $intent->currency !== 'gbp' || $intent->amount !== $visit['amount'] || $intent->capture_method !== 'manual') {
+        throw new RuntimeException('Unexpected final payment authorization');
+    }
+    if ($intent->status === 'requires_capture' && !$record->cancel_requested && ($completedAt ?? time()) < $record->expires_at) {
+        $intent = $stripe->paymentIntents->capture($intent->id, [], ['idempotency_key' => 'hot-rocks-final-capture-'.$record->attempt]);
+    }
+    if ($intent->status === 'succeeded') {
+        if ($intent->amount_received !== $visit['amount']) {
+            throw new RuntimeException('Final checkout captured an incorrect amount');
+        }
+        $settled = app(SaleSettlementService::class)->settle($sale, $intent->id, $intent->amount_received / 100, 'hot_rocks_preview', onlyWhenUnpaid: true);
+        if (!in_array($settled, ['paid', 'already_paid'], true)) {
+            throw new RuntimeException('Captured sandbox payment needs reconciliation: '.$settled);
+        }
+        finishFinalCheckout($record, $sale, 'paid');
+        return;
+    }
+    // Let a signed completion timestamp arrive before canceling an authorization at the cutoff.
+    if ($intent->status === 'requires_capture' && ($record->cancel_requested || ($shouldClose && ($completedAt !== null || time() >= $record->expires_at + 120)))) {
+        $intent = $stripe->paymentIntents->cancel($intent->id, [], ['idempotency_key' => 'hot-rocks-final-release-'.$record->attempt]);
+    }
+    if ($intent->status === 'canceled') {
+        finishFinalCheckout($record, $sale, $closedStatus);
+    }
+}
+
+function finalPaymentStatus(string $attempt, bool $cancel = false, ?Session $notice = null, ?int $completedAt = null): array
+{
+    return finalCheckoutLock($attempt)->block(5, static function () use ($attempt, $cancel, $notice, $completedAt) {
+        $record = finalCheckoutRecord($attempt);
+        if (!$record) {
+            return [404, []];
+        }
+        $sale = Sale::query()->findOrFail($record->sale_id);
+        if (!$record->finished) {
+            if ($notice) {
+                verifyFinalSession($notice, $record);
+                if (!$record->session_id) {
+                    DB::table(FINAL_CHECKOUT_TABLE)->where('attempt', $attempt)->update(['session_id' => $notice->id]);
+                    $record->session_id = $notice->id;
+                }
+            }
+            if ($cancel && !$record->cancel_requested) {
+                DB::table(FINAL_CHECKOUT_TABLE)->where('attempt', $attempt)->update(['cancel_requested' => true]);
+                $record->cancel_requested = true;
+            }
+            reconcileFinalSession(previewStripe(), $record, $sale, $completedAt);
+            $sale->refresh();
+        }
+        $status = match ($sale->status) {
+            'paid' => str_starts_with((string) $sale->transaction_reference, 'pi_') ? 'paid' : 'review',
+            'unpaid' => 'pending',
+            'cancelled', 'expired', 'refunded' => $sale->status,
+            default => 'review',
+        };
+
+        return [200, ['status' => $status, 'reference' => UrlUtils::encodeId($sale->id), 'visit' => json_decode($record->visit, true, flags: JSON_THROW_ON_ERROR)]];
+    });
+}

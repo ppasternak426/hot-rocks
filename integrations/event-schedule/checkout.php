@@ -50,15 +50,20 @@ function verifyPreviewSession(Session $session, array $record): void
 
 function reservePreviewSale(array $booking, int $guests, string $slot, string $name, string $email, string $attempt): ?Sale
 {
+    $final = defined('HOT_ROCKS_FINAL_SCHEDULE');
     if ($booking['kind'] !== 'appointment') {
-        [$status, $result] = reserve($booking, $guests, $slot, $name, $email, $attempt, CHECKOUT_WINDOW_MINUTES);
+        $notice = $final ? FINAL_TICKET_NOTICE_MINUTES : CHECKOUT_WINDOW_MINUTES;
+        [$status, $result] = reserve($booking, $guests, $slot, $name, $email, $attempt, $notice);
 
         return $status === 201 ? Sale::query()->findOrFail(UrlUtils::decodeId($result['reference'])) : null;
     }
 
     $pattern = 'Y-m-d\TH:i:s\Z';
     $start = DateTimeImmutable::createFromFormat('!'.$pattern, $slot, new DateTimeZone('UTC'));
-    if (!$start || $start->format($pattern) !== $slot || $start->getTimestamp() <= time() + CHECKOUT_WINDOW_MINUTES * 60) {
+    if (!$start || $start->format($pattern) !== $slot) {
+        return null;
+    }
+    if ($final ? !finalForestStartAllowed($start, time()) : $start->getTimestamp() <= time() + CHECKOUT_WINDOW_MINUTES * 60) {
         return null;
     }
     $type = bookingAppointment($booking);

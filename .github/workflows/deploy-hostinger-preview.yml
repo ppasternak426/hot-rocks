@@ -12,7 +12,7 @@ concurrency:
 
 env:
   PREVIEW_DOMAIN: preview.thehotrockssauna.co.uk
-  PUBLIC_BOOKING_API_URL: https://aquatic-paleturquoise-albatross-43.hostingersite.com/hot-rocks-booking.php
+  PUBLIC_BOOKING_API_URL: https://schedule.thehotrockssauna.co.uk/hot-rocks-booking.php
 
 jobs:
   deploy:
@@ -47,6 +47,7 @@ jobs:
           bun run build --site "https://$PREVIEW_DOMAIN" --outDir "$build_dir"
           test -s "$build_dir/index.html"
           test -s "$build_dir/404.html"
+          grep -Fq "$PUBLIC_BOOKING_API_URL" "$build_dir/book/index.html"
           cat > "$build_dir/.htaccess" <<'APACHE'
           <IfModule mod_headers.c>
             Header always set X-Robots-Tag "noindex"
@@ -79,7 +80,7 @@ jobs:
           hostinger up "$RUNNER_TEMP/hot-rocks-preview" \
             --domain "$PREVIEW_DOMAIN" --type static --source upload --no-input --yes
 
-      - name: Verify the deployed homepage and noindex header
+      - name: Verify the deployed homepage, booking page and noindex header
         run: |
           url="https://$PREVIEW_DOMAIN/?deploy=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           headers="$RUNNER_TEMP/hot-rocks-preview.headers"
@@ -89,7 +90,10 @@ jobs:
             if curl --fail --silent --show-error --max-time 10 \
               --dump-header "$headers" --output "$page" "$url" &&
               cmp -s "$RUNNER_TEMP/hot-rocks-preview/index.html" "$page" &&
-              grep -Eiq '^x-robots-tag:[[:space:]]*noindex[[:space:]]*$' "$headers"; then
+              grep -Eiq '^x-robots-tag:[[:space:]]*noindex[[:space:]]*$' "$headers" &&
+              curl --fail --silent --show-error --max-time 10 --output "$page" \
+                "https://$PREVIEW_DOMAIN/book/?deploy=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" &&
+              cmp -s "$RUNNER_TEMP/hot-rocks-preview/book/index.html" "$page"; then
               echo "Verified https://$PREVIEW_DOMAIN/"
               exit 0
             fi
@@ -98,5 +102,5 @@ jobs:
             fi
           done
 
-          echo '::error::The preview did not serve the built homepage with its noindex header.'
+          echo '::error::The preview did not serve the built homepage and booking page with the expected homepage noindex header.'
           exit 1
