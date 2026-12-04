@@ -1,5 +1,6 @@
 ---
 import { sitePath } from "../data/site-path";
+import AboutTimeline from "../components/AboutTimeline.astro";
 import SanityPhoto from "../components/SanityPhoto.astro";
 import { getAboutContent } from "../data/site-content";
 import SiteLayout from "../layouts/SiteLayout.astro";
@@ -38,6 +39,7 @@ const content = await getAboutContent();
       </div>
     </div>
   </section>
+  {content.timeline && <AboutTimeline timeline={content.timeline} />}
 </SiteLayout>
 
 <style>

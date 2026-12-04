@@ -3,11 +3,11 @@ import {defineArrayMember, defineField, defineType} from 'sanity'
 const heading = () =>
   defineField({name: 'heading', type: 'string', validation: (r) => r.required()})
 const intro = () => defineField({name: 'intro', type: 'text', validation: (r) => r.required()})
-const photo = () =>
+const photo = (required = true) =>
   defineField({
     name: 'photo',
     type: 'image',
-    validation: (r) => r.required().assetRequired(),
+    validation: (r) => (required ? r.required() : r).assetRequired(),
     fields: [
       defineField({
         name: 'alt',
@@ -230,6 +230,53 @@ export const contentTypes = [
         type: 'array',
         of: [defineArrayMember({type: 'text'})],
         validation: (r) => r.required().min(1),
+      }),
+      defineField({
+        name: 'timeline',
+        type: 'object',
+        fields: [
+          heading(),
+          defineField({
+            name: 'milestones',
+            type: 'array',
+            description: 'Drag milestones into the order they should appear on the page.',
+            validation: (r) => r.required().min(1),
+            of: [
+              defineArrayMember({
+                name: 'milestone',
+                type: 'object',
+                fields: [
+                  defineField({
+                    name: 'dateLabel',
+                    title: 'Date label',
+                    type: 'string',
+                    description:
+                      'Enter the date as it should appear, such as Autumn 2024 or Opening day.',
+                    validation: (r) => r.required().regex(/\S/),
+                  }),
+                  defineField({
+                    name: 'title',
+                    type: 'string',
+                    validation: (r) => r.required().regex(/\S/),
+                  }),
+                  defineField({
+                    name: 'description',
+                    type: 'text',
+                    rows: 3,
+                    validation: (r) =>
+                      r
+                        .required()
+                        .custom((value) =>
+                          value === undefined || value.trim() ? true : 'Enter a short description.',
+                        ),
+                  }),
+                  photo(false),
+                ],
+                preview: {select: {title: 'title', subtitle: 'dateLabel', media: 'photo'}},
+              }),
+            ],
+          }),
+        ],
       }),
     ],
   }),

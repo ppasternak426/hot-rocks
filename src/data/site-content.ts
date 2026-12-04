@@ -99,10 +99,28 @@ const homeSchema = z.object({
   hostsPhoto: photoSchema,
 });
 
+const aboutTimelineSchema = z.object({
+  heading: text,
+  milestones: z
+    .array(
+      z.object({
+        _key: text,
+        dateLabel: text,
+        title: text,
+        description: text,
+        photo: photoSchema.nullish(),
+      }),
+    )
+    .min(1),
+});
+
+export type AboutTimeline = z.infer<typeof aboutTimelineSchema>;
+
 const aboutSchema = z.object({
   heading: text,
   photo: photoSchema,
   story: z.array(text).min(1),
+  timeline: aboutTimelineSchema.nullish(),
 });
 
 const gallerySchema = z.object({
@@ -179,7 +197,11 @@ export async function getAboutContent() {
   return aboutSchema.parse(
     await fetchContent(
       "aboutContent",
-      `{ heading, photo ${photoProjection}, story }`,
+      `{ heading, photo ${photoProjection}, story,
+      timeline { heading, milestones[] {
+        _key, dateLabel, title, description,
+        photo.asset-> != null => { photo ${photoProjection} }
+      } } }`,
     ),
   );
 }

@@ -1,0 +1,185 @@
+---
+import SanityPhoto from "./SanityPhoto.astro";
+import type { AboutTimeline } from "../data/site-content";
+
+interface Props {
+  timeline: AboutTimeline;
+}
+
+const { timeline } = Astro.props;
+---
+
+<section class="panel paper" aria-labelledby="about-timeline-title">
+  <div class="wrap timeline">
+    <h2 id="about-timeline-title">{timeline.heading}</h2>
+    <ol class="milestones" role="list">
+      {timeline.milestones.map((milestone) => (
+        <li class="milestone">
+          <span class="connector" aria-hidden="true" />
+          <div class:list={["entry", { "with-photo": milestone.photo }]}>
+            <div class="copy">
+              <p class="date-label">{milestone.dateLabel}</p>
+              <h3>{milestone.title}</h3>
+              <p>{milestone.description}</p>
+            </div>
+            {milestone.photo && (
+              <div class="photo">
+                <SanityPhoto
+                  image={milestone.photo}
+                  maxWidth={720}
+                  sizes="(min-width: 56rem) 10rem, (min-width: 26rem) 22rem, 85vw"
+                />
+              </div>
+            )}
+          </div>
+        </li>
+      ))}
+    </ol>
+  </div>
+</section>
+
+<style>
+  .timeline {
+    --branch: clamp(1.25rem, 3vw, 2.5rem);
+    --marker-size: 0.625rem;
+    --marker-top: 0.75rem;
+    max-inline-size: 66rem;
+  }
+
+  h2 {
+    overflow-wrap: anywhere;
+  }
+
+  .milestones {
+    list-style: none;
+    margin-block-start: clamp(2rem, 5vw, 4rem);
+    margin-inline-start: calc(var(--marker-size) / 2);
+  }
+
+  .milestone {
+    position: relative;
+    max-inline-size: none;
+    padding-inline-start: var(--branch);
+  }
+
+  .milestone:not(:last-child) {
+    padding-block-end: clamp(2rem, 4vw, 3.25rem);
+  }
+
+  .milestone:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    inset-block-start: var(--marker-top);
+    inset-inline-start: -0.5px;
+    block-size: 100%;
+    inline-size: 1px;
+    background: var(--line);
+  }
+
+  .connector {
+    position: absolute;
+    inset-block-start: var(--marker-top);
+    inset-inline-start: 0;
+    block-size: 1px;
+    inline-size: calc(var(--branch) - 0.5rem);
+    background: var(--line);
+  }
+
+  .connector::before {
+    content: "";
+    position: absolute;
+    inset-block-start: calc(var(--marker-size) / -2);
+    inset-inline-start: calc(var(--marker-size) / -2);
+    inline-size: var(--marker-size);
+    block-size: var(--marker-size);
+    border: 1px solid var(--walnut);
+    border-radius: 50%;
+    background: var(--honey);
+  }
+
+  .entry {
+    display: grid;
+    gap: clamp(0.875rem, 2vw, 1.5rem);
+  }
+
+  .copy {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .copy h3 {
+    margin-block: 0.2rem 0.4rem;
+    color: var(--espresso);
+    font-size: clamp(1.65rem, 3vw, 2.25rem);
+  }
+
+  .copy p {
+    max-inline-size: 44ch;
+  }
+
+  .date-label {
+    font-size: 0.9375rem;
+    font-weight: 600;
+  }
+
+  .photo {
+    inline-size: min(100%, 22rem);
+    aspect-ratio: 4 / 3;
+  }
+
+  @media (min-width: 56rem) {
+    h2 {
+      text-align: center;
+    }
+
+    .milestones {
+      margin-inline-start: 0;
+    }
+
+    .milestone {
+      inline-size: 50%;
+      margin-inline-start: auto;
+    }
+
+    .milestone:nth-child(odd) {
+      margin-inline-start: 0;
+      padding-inline: 0 var(--branch);
+      text-align: end;
+    }
+
+    .milestone:nth-child(odd)::before {
+      inset-inline: auto -0.5px;
+    }
+
+    .milestone:nth-child(odd) .connector {
+      inset-inline: auto 0;
+    }
+
+    .milestone:nth-child(odd) .connector::before {
+      inset-inline: auto calc(var(--marker-size) / -2);
+    }
+
+    .milestone:nth-child(odd) p {
+      margin-inline-start: auto;
+    }
+
+    .with-photo {
+      --photo-width: clamp(6.5rem, 12vw, 10rem);
+      grid-template-columns: var(--photo-width) minmax(0, 1fr);
+      align-items: start;
+    }
+
+    .milestone:nth-child(odd) .with-photo {
+      grid-template-columns: minmax(0, 1fr) var(--photo-width);
+    }
+
+    .milestone:nth-child(even) .with-photo .photo {
+      grid-area: 1 / 1;
+    }
+
+    .photo {
+      inline-size: 100%;
+      aspect-ratio: 4 / 5;
+    }
+  }
+</style>
