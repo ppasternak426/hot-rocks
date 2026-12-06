@@ -101,6 +101,7 @@ function initialiseBooking(form: HTMLFormElement) {
   );
   const timeCaption = get<HTMLElement>("[data-booking-times-caption]");
   const timeStatus = get<HTMLElement>("[data-booking-times-status]");
+  const priceGuide = get<HTMLElement>("[data-booking-price-guide]");
   const submitError = get<HTMLElement>("[data-booking-submit-error]");
   const submitStatus = get<HTMLElement>("[data-booking-submit-status]");
   const slotError = get<HTMLElement>("[data-booking-slot-error]");
@@ -180,10 +181,15 @@ function initialiseBooking(form: HTMLFormElement) {
         input.value = slot.id;
         input.checked = selectedSlot === slot.id;
         input.disabled = refreshingTimes;
-        label.append(input, slot.time);
+        const price = document.createElement("span");
+        price.className = "booking-time-price";
+        price.textContent = formatBookingPrice(slot.amount);
+        price.hidden = refreshingTimes;
+        label.append(input, `${slot.time} `, price);
         return label;
       }),
     );
+    renderPriceGuide();
     const count = candidates.length;
     renderTimeCaption(count);
     if (active === "time") next.disabled = refreshingTimes || !selectedSlot;
@@ -206,6 +212,23 @@ function initialiseBooking(form: HTMLFormElement) {
         { duration: 180, easing: "cubic-bezier(0.16, 1, 0.3, 1)" },
       );
     }
+  }
+
+  function renderPriceGuide() {
+    priceGuide.hidden = refreshingTimes || slots.length === 0;
+    if (priceGuide.hidden) return;
+
+    let lowest = slots[0].amount;
+    let highest = lowest;
+    for (const { amount } of slots) {
+      lowest = Math.min(lowest, amount);
+      highest = Math.max(highest, amount);
+    }
+    const price = formatBookingPrice(lowest);
+    priceGuide.textContent =
+      lowest === highest
+        ? `${price} total for ${guestCountLabel()}`
+        : `From ${price} for ${guestCountLabel()}`;
   }
 
   function renderTimeCaption(count: number) {

@@ -436,6 +436,13 @@ button.booking-progress-entry:focus-visible {
   cursor: default;
 }
 
+.booking-time-price {
+  border-inline-start: 1px solid var(--line);
+  padding-inline-start: 0.45rem;
+  color: var(--walnut);
+  white-space: nowrap;
+}
+
 .booking-time-loading {
   position: absolute;
   inset: 0;

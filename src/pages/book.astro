@@ -92,7 +92,7 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API_URL;
             <legend class="sr-only">Choose a session</legend>
             <h2 tabindex="-1">Choose a session</h2>
             <p class="booking-lede">
-              Choose a session, then select a time to see the total.
+              Choose a session to see available times and prices.
             </p>
             {groups.map(({ label, services }) => (
               <fieldset class="booking-service-group">
@@ -151,6 +151,11 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API_URL;
             <h2 tabindex="-1">Choose a date and time</h2>
             <p class="booking-lede">Times are shown in UK time.</p>
             <p class="booking-picked-service" data-booking-picked-service></p>
+            <p
+              class="booking-times-caption"
+              data-booking-price-guide
+              hidden
+            ></p>
             <div class="booking-field booking-field-short">
               <label id="booking-guests-label" for="booking-guests">
                 Guests
