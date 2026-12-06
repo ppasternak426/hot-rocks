@@ -15,6 +15,7 @@ interface Slot {
   date: string;
   time: string;
   remaining: number;
+  maxGuests?: number;
   amount: number;
 }
 
@@ -73,6 +74,11 @@ function isSlot(item: unknown): item is Slot {
     "remaining" in item &&
     typeof item.remaining === "number" &&
     Number.isInteger(item.remaining) &&
+    (!("maxGuests" in item) ||
+      (typeof item.maxGuests === "number" &&
+        Number.isSafeInteger(item.maxGuests) &&
+        item.maxGuests > 0 &&
+        item.maxGuests <= item.remaining)) &&
     "amount" in item &&
     typeof item.amount === "number" &&
     Number.isSafeInteger(item.amount) &&
@@ -104,6 +110,8 @@ function initialiseBooking(form: HTMLFormElement) {
     "[data-booking-step]",
   );
   const guests = get<HTMLSelectElement>("#booking-guests");
+  const guestsLabel = get<HTMLLabelElement>("#booking-guests-label");
+  const guestsField = get<HTMLElement>("[data-booking-guests-field]");
   const syncGuests = enhanceGuestSelector(guests);
   const dates = get<HTMLElement>("[data-booking-dates]");
   const times = get<HTMLElement>("[data-booking-times]");
@@ -146,6 +154,8 @@ function initialiseBooking(form: HTMLFormElement) {
   let selectedSlot = "";
   let selection: Selection | undefined;
   let availability: AbortController | undefined;
+  let slotQuote: AbortController | undefined;
+  let pricedSlot: Slot | undefined;
   let refreshingTimes = false;
   let timeNotice = "";
   let timeAnimation: Animation | undefined;
@@ -207,18 +217,51 @@ function initialiseBooking(form: HTMLFormElement) {
     label.hidden = false;
   }
 
-  function setGuests(service: Service, count = service.minGuests) {
+  function setGuests(service: Service, count = service.minGuests, slot?: Slot) {
+    const couple = service.id === "sauna-and-steak-for-two";
+    const max = slot
+      ? Math.min(slot.maxGuests ?? service.maxGuests, slot.remaining)
+      : service.minGuests;
+    guestsLabel.textContent = couple ? "Booking" : "Guests";
+    guestsField.hidden = !slot;
     guests.replaceChildren(
-      ...Array.from(
-        { length: service.maxGuests - service.minGuests + 1 },
-        (_, index) => {
-          const value = String(service.minGuests + index);
-          return new Option(value, value);
-        },
-      ),
+      ...Array.from({ length: max - service.minGuests + 1 }, (_, index) => {
+        const value = String(service.minGuests + index);
+        return new Option(couple ? "1 booking for 2" : value, value);
+      }),
     );
-    guests.value = String(count);
+    guests.value = String(Math.min(count, max));
     syncGuests?.();
+  }
+
+  async function updateSlotPrice(service: Service, slot?: Slot) {
+    slotQuote?.abort();
+    pricedSlot = undefined;
+    const count = Number(guests.value);
+    if (slot && count === service.minGuests) pricedSlot = slot;
+    next.disabled = !pricedSlot;
+    renderSummary();
+    if (!slot || pricedSlot) return;
+
+    const controller = new AbortController();
+    slotQuote = controller;
+    try {
+      const result = await fetchSlots(service.id, count, controller.signal);
+      if (controller.signal.aborted) return;
+      pricedSlot = result?.find(({ id }) => id === slot.id);
+      if (!pricedSlot) {
+        await loadAvailability(slot, count, false);
+        return;
+      }
+      next.disabled = false;
+      renderSummary();
+    } catch {
+      if (!controller.signal.aborted) {
+        slotError.textContent =
+          "Couldn’t update the total. Choose a guest count or time to retry.";
+        slotError.hidden = false;
+      }
+    }
   }
 
   function renderTimes(direction?: number) {
@@ -252,7 +295,7 @@ function initialiseBooking(form: HTMLFormElement) {
     );
     const count = candidates.length;
     renderTimeCaption(count);
-    if (active === "time") next.disabled = refreshingTimes || !selectedSlot;
+    if (active === "time") next.disabled = refreshingTimes || !pricedSlot;
     renderSummary();
 
     if (
@@ -281,15 +324,11 @@ function initialiseBooking(form: HTMLFormElement) {
       : "Choose a date to see its times.";
     timeCaption.textContent = timeNotice || heading;
     timeStatus.textContent = refreshingTimes
-      ? `Checking availability for ${guestCountLabel()}.`
+      ? "Checking availability."
       : timeNotice ||
         (date
           ? `${count} ${count === 1 ? "time" : "times"} available for ${date}.`
           : "");
-  }
-
-  function guestCountLabel() {
-    return `${guests.value} ${guests.value === "1" ? "guest" : "guests"}`;
   }
 
   function renderCalendar() {
@@ -336,19 +375,22 @@ function initialiseBooking(form: HTMLFormElement) {
       refreshingTimes || month >= isoDate(horizon).slice(0, 7);
   }
 
-  async function loadAvailability(preferred?: Slot, keepCurrentTimes = false) {
+  async function loadAvailability(
+    preferred?: Slot,
+    preferredCount?: number,
+    keepCount = true,
+  ) {
+    slotQuote?.abort();
+    pricedSlot = undefined;
     availability?.abort();
     const controller = new AbortController();
     availability = controller;
-    const previousDay = keepCurrentTimes
-      ? selectedDay
-      : (preferred?.date ?? "");
-    const previousSlot = keepCurrentTimes
-      ? selectedSlot
-      : (preferred?.id ?? "");
-    if (!keepCurrentTimes) slots = [];
+    const previousDay = preferred?.date ?? "";
+    const previousSlot = preferred?.id ?? "";
+    slots = [];
     selectedDay = previousDay;
     selectedSlot = previousSlot;
+    guestsField.hidden = true;
     refreshingTimes = true;
     timeNotice = "";
     renderCalendar();
@@ -360,7 +402,7 @@ function initialiseBooking(form: HTMLFormElement) {
       if (!service) throw new Error();
       const result = await fetchSlots(
         service.id,
-        Number(guests.value),
+        service.minGuests,
         controller.signal,
       );
       if (controller.signal.aborted) return;
@@ -372,11 +414,11 @@ function initialiseBooking(form: HTMLFormElement) {
         : "";
       selectedSlot = restored?.id ?? "";
       if (previousDay && !selectedDay) {
-        timeNotice = `No times for ${guestCountLabel()} on ${shortDateLabel.format(asDate(previousDay))}. Choose another date.`;
+        timeNotice = `No times left on ${shortDateLabel.format(asDate(previousDay))}. Choose another date.`;
       } else if (previousSlot && !restored) {
-        timeNotice = `That time is unavailable for ${guestCountLabel()}. Choose another time.`;
+        timeNotice = "That time is unavailable. Choose another time.";
       }
-      const visibleDay = selectedDay || (!keepCurrentTimes ? first?.date : "");
+      const visibleDay = selectedDay || first?.date;
       if (visibleDay) {
         calendarMonth = firstOfMonth(asDate(visibleDay));
       }
@@ -384,8 +426,18 @@ function initialiseBooking(form: HTMLFormElement) {
         ? ""
         : result === null
           ? "Online booking is unavailable for this session."
-          : "No slots fit this group. Try another guest count or session.";
+          : "No times are available. Try another session.";
       availabilityContact.hidden = Boolean(first);
+      setGuests(
+        service,
+        keepCount ? preferredCount : service.minGuests,
+        restored,
+      );
+      if (restored && !keepCount) {
+        timeNotice =
+          "Availability changed. Check the remaining places and choose your guest count again.";
+      }
+      void updateSlotPrice(service, restored);
     } catch {
       if (!controller.signal.aborted) {
         slots = [];
@@ -428,7 +480,6 @@ function initialiseBooking(form: HTMLFormElement) {
     title.hidden = !sessionName;
     detail.hidden = !visitDate;
     get<HTMLElement>("[data-booking-empty]").hidden = Boolean(service);
-    get<HTMLElement>("[data-booking-totals]").hidden = !slot;
     const discount = active === "review" ? appliedPromo?.discount : undefined;
     discountRow.hidden = !slot || !discount;
     if (discount) {
@@ -444,10 +495,12 @@ function initialiseBooking(form: HTMLFormElement) {
         next.textContent =
           quotedTotal === 0 ? "Confirm booking" : nextLabel.review;
     }
-    if (slot && service && count) {
-      get("[data-booking-total]").textContent = formatBookingPrice(
-        (active === "time" ? undefined : quotedTotal) ?? slot.amount,
-      );
+    const price =
+      active === "time" ? pricedSlot?.amount : (quotedTotal ?? slot?.amount);
+    get<HTMLElement>("[data-booking-totals]").hidden =
+      !slot || price === undefined;
+    if (slot && service && count && price !== undefined) {
+      get("[data-booking-total]").textContent = formatBookingPrice(price);
     }
   }
 
@@ -460,6 +513,7 @@ function initialiseBooking(form: HTMLFormElement) {
     }
     if (active === "time" && step !== "time") {
       availability?.abort();
+      slotQuote?.abort();
       refreshingTimes = false;
       timeAnimation?.cancel();
     }
@@ -489,7 +543,7 @@ function initialiseBooking(form: HTMLFormElement) {
     next.textContent = nextLabel[step];
     next.formNoValidate = step === "details";
     next.disabled =
-      step === "time" ? !selectedSlot : step === "session" && !services.length;
+      step === "time" ? !pricedSlot : step === "session" && !services.length;
     if (step === "review") {
       promoField.hidden = selection?.service.id === "private";
       get("[data-booking-guest-summary]").textContent =
@@ -508,7 +562,8 @@ function initialiseBooking(form: HTMLFormElement) {
 
   function edit(step: Step) {
     show(step);
-    if (step === "time") void loadAvailability(selection?.slot);
+    if (step === "time")
+      void loadAvailability(selection?.slot, selection?.guests);
   }
 
   function showPromoStatus(message: string, invalid = false) {
@@ -675,16 +730,28 @@ function initialiseBooking(form: HTMLFormElement) {
     if (target === guests && active === "time") {
       selection = undefined;
       slotError.hidden = true;
-      void loadAvailability(undefined, true);
+      const service = currentService();
+      if (service)
+        void updateSlotPrice(
+          service,
+          slots.find(({ id }) => id === selectedSlot),
+        );
     }
     if (target instanceof HTMLInputElement && target.name === "time") {
-      selectedSlot = target.value;
-      next.disabled = false;
-      if (timeNotice) {
-        timeNotice = "";
-        renderTimeCaption(times.childElementCount);
-      }
-      renderSummary();
+      const service = currentService();
+      const slot = slots.find(({ id }) => id === target.value);
+      if (!service || !slot) return;
+      selection = undefined;
+      selectedSlot = slot.id;
+      slotError.hidden = true;
+      const count = Number(guests.value);
+      setGuests(service, count, slot);
+      timeNotice =
+        count > Number(guests.value)
+          ? `Guest count adjusted to ${guests.value} for this time.`
+          : "";
+      renderTimeCaption(times.childElementCount);
+      void updateSlotPrice(service, slot);
     }
   });
 
@@ -704,6 +771,9 @@ function initialiseBooking(form: HTMLFormElement) {
       const direction = !selectedDay || day > selectedDay ? 1 : -1;
       selectedDay = day;
       selectedSlot = "";
+      slotQuote?.abort();
+      pricedSlot = undefined;
+      guestsField.hidden = true;
       timeNotice = "";
       slotError.hidden = true;
       for (const day of dates.querySelectorAll<HTMLButtonElement>(
@@ -729,6 +799,9 @@ function initialiseBooking(form: HTMLFormElement) {
         );
         selectedDay = "";
         selectedSlot = "";
+        slotQuote?.abort();
+        pricedSlot = undefined;
+        guestsField.hidden = true;
         timeNotice = "";
         renderCalendar();
         renderTimes();
@@ -980,7 +1053,7 @@ function initialiseBooking(form: HTMLFormElement) {
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const service = currentService();
-    const slot = slots.find(({ id }) => id === selectedSlot);
+    const slot = pricedSlot;
     if (active === "session" && service) {
       const previous =
         selection?.service.id === service.id ? selection : undefined;

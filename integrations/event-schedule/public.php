@@ -90,7 +90,10 @@ function occurrence(Event $event, CarbonImmutable $day, array $booking, int $not
         'id' => UrlUtils::encodeId($event->id).':'.$date,
         'date' => $date,
         'time' => $start->copy()->setTimezone(BOOKING_TIMEZONE)->format('H:i'),
-        'remaining' => $ticket->availableQuantity($date),
+        // The native ticket picker caps availableQuantity() per order.
+        'remaining' => defined('HOT_ROCKS_FINAL_SCHEDULE')
+            ? $event->occurrenceSeatsRemaining($date)
+            : $ticket->availableQuantity($date),
     ];
 }
 
@@ -119,6 +122,7 @@ function availability(array $booking, int $guests): array
                         'date' => $date,
                         'time' => $start->format('H:i'),
                         'remaining' => $booking['max'],
+                        'maxGuests' => $booking['max'],
                         'amount' => (int) round(100 * (float) $type->price),
                     ];
                 }
@@ -147,6 +151,7 @@ function availability(array $booking, int $guests): array
                 $addon = $booking['addonName'] === null ? null : $event->addons->firstWhere('type', $booking['addonName']);
                 $slot['amount'] = (int) round(100 * ($ticketTotal + (float) ($addon?->price ?? 0)));
                 if ($slot['amount'] > 0) {
+                    $slot['maxGuests'] = min($booking['max'], $slot['remaining']);
                     $slots[] = $slot;
                 }
             }

@@ -56,13 +56,17 @@ function finalSharedOccupancy(iterable $events, CarbonImmutable $day): array
     return $occupancy;
 }
 
-function finalSlotRemaining(Event $event, array $booking, CarbonImmutable $day, int $nativeRemaining, array $occupancy): int
+function finalSlotRemaining(Event $event, array $booking, CarbonImmutable $day, ?int $nativeRemaining, array $occupancy): int
 {
-    $remaining = $nativeRemaining * FINAL_OFFERS[$booking['service']][3];
-    if ($booking['service'] === 'rituals') {
-        return min($remaining, FINAL_GUIDED_CAPACITY - $event->tickets->first()->soldCountFor($day->toDateString()));
+    $service = $booking['service'];
+    $date = $day->toDateString();
+    $ticket = $event->tickets->first();
+    $configuredRemaining = finalInventoryPerOccurrence($service) - $ticket->soldCountFor($date);
+    $remaining = max(0, min($nativeRemaining ?? $configuredRemaining, $configuredRemaining)) * FINAL_OFFERS[$service][3];
+    if ($service === 'rituals') {
+        return $remaining;
     }
-    $start = $event->getStartDateTime($day->toDateString(), true, BOOKING_TIMEZONE);
+    $start = $event->getStartDateTime($date, true, BOOKING_TIMEZONE);
     foreach (finalOccupiedHours($start, $event->durationInMinutes()) as $hour) {
         $remaining = min($remaining, FINAL_SAUNA_CAPACITY - ($occupancy[$hour] ?? 0));
     }

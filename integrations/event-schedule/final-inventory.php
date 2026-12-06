@@ -11,12 +11,12 @@ const FINAL_FOREST_PRICE = 12500;
 
 // Price in pence, duration in minutes, people per ticket and maximum guests per order.
 const FINAL_OFFERS = [
-    'communal' => ['Communal sauna', 1550, 60, 1, 8],
-    'slow-sauna' => ['Slow Sauna', 2550, 120, 1, 8],
-    'textile-free-sauna' => ['Textile Free Sauna', 1550, 60, 1, 8],
-    'slow-sauna-textile-free' => ['Slow Sauna Textile Free', 2550, 120, 1, 8],
+    'communal' => ['Communal sauna', 1550, 60, 1, FINAL_SAUNA_CAPACITY],
+    'slow-sauna' => ['Slow Sauna', 2550, 120, 1, FINAL_SAUNA_CAPACITY],
+    'textile-free-sauna' => ['Textile Free Sauna', 1550, 60, 1, FINAL_SAUNA_CAPACITY],
+    'slow-sauna-textile-free' => ['Slow Sauna Textile Free', 2550, 120, 1, FINAL_SAUNA_CAPACITY],
     'sauna-and-steak-for-two' => ['Sauna and Steak for Two', 7700, 60, 2, 2],
-    'rituals' => ['Guided Sauna Ritual', 5600, 180, 1, 4],
+    'rituals' => ['Guided Sauna Ritual', 5600, 180, 1, FINAL_GUIDED_CAPACITY],
 ];
 
 const FINAL_TIMETABLE = [

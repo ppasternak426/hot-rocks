@@ -243,6 +243,7 @@ button.booking-progress-entry:focus-visible {
 
 .booking-field-short {
   max-width: 10rem;
+  margin-top: 1rem;
   margin-bottom: 1rem;
 }
 

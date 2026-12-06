@@ -153,47 +153,6 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API_URL;
             <h2 tabindex="-1">Choose a date and time</h2>
             <p class="booking-lede">Times are shown in UK time.</p>
             <p class="booking-picked-service" data-booking-picked-service></p>
-            <div class="booking-field booking-field-short">
-              <label id="booking-guests-label" for="booking-guests">
-                Guests
-              </label>
-              <select name="guests" id="booking-guests" required></select>
-              <button
-                type="button"
-                class="booking-guests-trigger"
-                aria-labelledby="booking-guests-label booking-guests-value"
-                aria-haspopup="listbox"
-                aria-expanded="false"
-                aria-controls="booking-guests-options"
-                popovertarget="booking-guests-options"
-                hidden
-              >
-                <span id="booking-guests-value"></span>
-                <svg
-                  width="16"
-                  height="16"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="m4 6 4 4 4-4"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                    stroke-linecap="round"
-                    stroke-linejoin="round"
-                  ></path>
-                </svg>
-              </button>
-              <div
-                id="booking-guests-options"
-                class="booking-guests-options"
-                role="listbox"
-                aria-labelledby="booking-guests-label"
-                popover="manual"
-                hidden
-              ></div>
-            </div>
             <fieldset class="booking-picker">
               <legend>Available dates</legend>
               <div class="booking-calendar-header">
@@ -250,6 +209,51 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API_URL;
               </div>
               <p class="sr-only" role="status" data-booking-times-status></p>
             </fieldset>
+            <div
+              class="booking-field booking-field-short"
+              data-booking-guests-field
+              hidden
+            >
+              <label id="booking-guests-label" for="booking-guests">
+                Guests
+              </label>
+              <select name="guests" id="booking-guests" required></select>
+              <button
+                type="button"
+                class="booking-guests-trigger"
+                aria-labelledby="booking-guests-label booking-guests-value"
+                aria-haspopup="listbox"
+                aria-expanded="false"
+                aria-controls="booking-guests-options"
+                popovertarget="booking-guests-options"
+                hidden
+              >
+                <span id="booking-guests-value"></span>
+                <svg
+                  width="16"
+                  height="16"
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="m4 6 4 4 4-4"
+                    stroke="currentColor"
+                    stroke-width="1.5"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  ></path>
+                </svg>
+              </button>
+              <div
+                id="booking-guests-options"
+                class="booking-guests-options"
+                role="listbox"
+                aria-labelledby="booking-guests-label"
+                popover="manual"
+                hidden
+              ></div>
+            </div>
             <p
               class="booking-error"
               role="alert"
