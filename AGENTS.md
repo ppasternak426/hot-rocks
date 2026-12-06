@@ -8,6 +8,8 @@ Read `docs/maintenance.md` for the current integration and deployment context. U
 
 ## Working conventions
 
+- Reflect site content changes in Sanity and update the Studio schema when needed. Ask the user before keeping any such change solely in site code.
+
 - Consult the user on meaningful design, architecture, tooling and product decisions. Do not treat proposals in the brief as approved designs or verified business facts.
 - Use Bun and keep `bun.lock` in sync. Use Astro components and static rendering by default; add client JavaScript or a UI framework only when needed and agreed.
 - Keep content separate from presentation. The project uses Sanity; consult the user before introducing another CMS or making meaningful architecture changes.
