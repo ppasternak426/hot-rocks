@@ -13,12 +13,12 @@ const now = Date.now();
 ---
 
 <ul class="feature-grid" role="list">
-  {events.map(({ slug, title, description, startsAt, image }) => (
+  {events.map(({ slug, title, shortDescription, startsAt, image }) => (
     <FeatureCard
       href={sitePath(`/events/${slug}/`)}
       headingId={`event-card-${slug}`}
       title={title}
-      description={description}
+      description={shortDescription}
       image={image}
     >
       <time datetime={startsAt}>{formatEventDate(startsAt)}</time>

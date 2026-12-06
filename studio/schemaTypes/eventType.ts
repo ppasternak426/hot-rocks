@@ -26,7 +26,7 @@ export const eventType = defineType({
     }),
     defineField({
       name: 'shortDescription',
-      description: 'A brief introduction for the featured event on the homepage.',
+      description: 'A brief introduction for event tiles on the homepage and Events page.',
       type: 'text',
       rows: 2,
     }),

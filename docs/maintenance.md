@@ -28,7 +28,7 @@ The connector returned 404 when creating the custom preview site. The signed-in 
 
 ## Sanity
 
-In **Events**, enter a short description for the homepage feature and a long description for the event page. Choose the homepage features in **Homepage events**. Existing featured events without a short description keep their previous display.
+In **Events**, enter a short description for tiles on the homepage and Events page, and a long description for the event’s own page. Tiles omit the description when the short field is blank. Choose the homepage features in **Homepage events**.
 
 Run the Studio locally and check its build using the commands in the [README](../README.md). Schema and Studio changes are separate from website deployment. The README documents a Studio deploy command, but verify the intended Studio and access before using it. Publishing Sanity content changes the published dataset; it does not itself prove that a static website has rebuilt. A deploy webhook is described as a future setup in the README; its existence has not been verified.
 

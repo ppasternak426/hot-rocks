@@ -8,10 +8,6 @@ interface Props {
 }
 
 const { events } = Astro.props;
-const cards = events.map((event) => ({
-  ...event,
-  description: event.shortDescription || event.description,
-}));
 const now = Date.now();
 ---
 
@@ -24,7 +20,7 @@ const now = Date.now();
       </a>
     </div>
     <div class="home-event-cards">
-      <EventCards events={cards} showPastStatus />
+      <EventCards events={events} showPastStatus />
     </div>
     <ul class="home-event-list ruled-list" role="list">
       {events.map(({ slug, title, shortDescription, startsAt }) => {
