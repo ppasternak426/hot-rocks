@@ -292,6 +292,26 @@ button.booking-progress-entry:focus-visible {
   font-size: 0.875rem;
 }
 
+.booking-promo-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.booking-promo-controls input {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.booking-promo-controls button {
+  min-height: 46px;
+}
+
+.booking-field:has(#booking-promo[aria-invalid="true"]) #booking-promo-status {
+  color: var(--booking-error-color);
+}
+
 .booking-guests-trigger:not([hidden]) {
   display: flex;
   align-items: center;

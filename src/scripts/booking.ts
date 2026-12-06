@@ -108,6 +108,11 @@ function initialiseBooking(form: HTMLFormElement) {
   const name = get<HTMLInputElement>("#booking-name");
   const email = get<HTMLInputElement>("#booking-email");
   const fieldStatus = get<HTMLElement>("[data-booking-field-status]");
+  const promoField = get<HTMLElement>("[data-booking-promo]");
+  const promoInput = get<HTMLInputElement>("#booking-promo");
+  const promoStatus = get<HTMLElement>("#booking-promo-status");
+  const promoApply = get<HTMLButtonElement>("[data-booking-apply-promo]");
+  const discountRow = get<HTMLElement>("[data-booking-discount]");
   const guestFields = [
     {
       input: name,
@@ -136,6 +141,8 @@ function initialiseBooking(form: HTMLFormElement) {
   let attempt = "";
   let requestFingerprint = "";
   let quotedTotal: number | undefined;
+  let appliedPromo: { code: string; discount: number } | undefined;
+  let promoRequest: AbortController | undefined;
   let paymentReturn = readPaymentReturn(new URLSearchParams(location.search));
   let pickAnotherTime = false;
 
@@ -364,6 +371,21 @@ function initialiseBooking(form: HTMLFormElement) {
     detail.hidden = !visitDate;
     get<HTMLElement>("[data-booking-empty]").hidden = Boolean(service);
     get<HTMLElement>("[data-booking-totals]").hidden = !slot;
+    const discount = active === "review" ? appliedPromo?.discount : undefined;
+    discountRow.hidden = !slot || !discount;
+    if (discount) {
+      get("[data-booking-discount] dd").textContent =
+        `−${formatBookingPrice(discount)}`;
+    }
+    if (active === "review") {
+      get("[data-booking-payment-instruction]").textContent =
+        quotedTotal === 0
+          ? "Your promo code covers the total. Confirm to book your session."
+          : "You’ll enter your payment details on Stripe.";
+      if (!saving)
+        next.textContent =
+          quotedTotal === 0 ? "Confirm booking" : nextLabel.review;
+    }
     if (slot && service && count) {
       get("[data-booking-total]").textContent = formatBookingPrice(
         (active === "time" ? undefined : quotedTotal) ?? slot.amount,
@@ -372,6 +394,12 @@ function initialiseBooking(form: HTMLFormElement) {
   }
 
   function show(step: Step, focus = true) {
+    if (step !== "review" && promoRequest) {
+      promoRequest.abort();
+      promoRequest = undefined;
+      promoApply.disabled = false;
+      promoStatus.textContent = "";
+    }
     if (active === "time" && step !== "time") {
       availability?.abort();
       refreshingTimes = false;
@@ -404,9 +432,11 @@ function initialiseBooking(form: HTMLFormElement) {
     next.formNoValidate = step === "details";
     next.disabled =
       step === "time" ? !selectedSlot : step === "session" && !services.length;
-    if (step === "review")
+    if (step === "review") {
+      promoField.hidden = selection?.service.id === "private";
       get("[data-booking-guest-summary]").textContent =
         `${name.value} · ${email.value}`;
+    }
     renderSummary();
     if (focus) {
       const heading = get<HTMLElement>(`[data-booking-step="${step}"] h2`);
@@ -422,6 +452,130 @@ function initialiseBooking(form: HTMLFormElement) {
     show(step);
     if (step === "time") void loadAvailability(selection?.slot);
   }
+
+  function showPromoStatus(message: string, invalid = false) {
+    promoStatus.textContent = message;
+    if (invalid) promoInput.setAttribute("aria-invalid", "true");
+    else promoInput.removeAttribute("aria-invalid");
+  }
+
+  function readPromoPrice(result: unknown) {
+    if (
+      !result ||
+      typeof result !== "object" ||
+      !("amount" in result) ||
+      !("discount" in result)
+    )
+      return;
+    const { amount, discount } = result;
+    if (
+      typeof amount === "number" &&
+      Number.isSafeInteger(amount) &&
+      amount >= 0 &&
+      typeof discount === "number" &&
+      Number.isSafeInteger(discount) &&
+      discount > 0
+    ) {
+      return { amount, discount };
+    }
+  }
+
+  async function applyPromo() {
+    if (
+      !api ||
+      active !== "review" ||
+      promoField.hidden ||
+      !selection ||
+      saving ||
+      promoRequest
+    )
+      return;
+    const code = promoInput.value.trim();
+    if (!code) {
+      showPromoStatus("Enter a promo code.", true);
+      promoInput.focus();
+      return;
+    }
+    const controller = new AbortController();
+    promoRequest = controller;
+    promoApply.disabled = true;
+    next.disabled = true;
+    submitError.hidden = true;
+    showPromoStatus("Checking promo code…");
+    try {
+      const { slot, service, guests } = selection;
+      const response = await fetch(api, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "promo_quote",
+          slot: slot.id,
+          service: service.id,
+          guests,
+          promoCode: code,
+        }),
+        signal: AbortSignal.any([
+          controller.signal,
+          AbortSignal.timeout(8_000),
+        ]),
+      });
+      const result: unknown = await response.json();
+      if (promoRequest !== controller) return;
+      const price = response.ok ? readPromoPrice(result) : undefined;
+      if (!price) {
+        if (appliedPromo) {
+          appliedPromo = undefined;
+          quotedTotal = undefined;
+          renderSummary();
+        }
+        const message =
+          result &&
+          typeof result === "object" &&
+          "error" in result &&
+          typeof result.error === "string"
+            ? result.error
+            : "Couldn’t check your promo code. Try again or clear it to continue.";
+        showPromoStatus(message, response.status === 422);
+        return;
+      }
+      quotedTotal = price.amount;
+      appliedPromo = { code, discount: price.discount };
+      showPromoStatus(
+        `Promo code applied. You save ${formatBookingPrice(price.discount)}.`,
+      );
+      renderSummary();
+    } catch {
+      if (promoRequest === controller)
+        showPromoStatus(
+          "Couldn’t check your promo code. Try again or clear it to continue.",
+        );
+    } finally {
+      if (promoRequest === controller) {
+        promoRequest = undefined;
+        promoApply.disabled = false;
+        next.disabled = false;
+      }
+    }
+  }
+
+  promoApply.addEventListener("click", () => void applyPromo());
+  promoInput.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      void applyPromo();
+    }
+  });
+  promoInput.addEventListener("input", () => {
+    promoRequest?.abort();
+    promoRequest = undefined;
+    promoApply.disabled = false;
+    if (appliedPromo) quotedTotal = undefined;
+    appliedPromo = undefined;
+    showPromoStatus("");
+    submitError.hidden = true;
+    if (!saving) next.disabled = false;
+    renderSummary();
+  });
 
   function setGuestError(field: (typeof guestFields)[number], message: string) {
     const { input, error } = field;
@@ -632,12 +786,19 @@ function initialiseBooking(form: HTMLFormElement) {
   }
 
   async function startCheckout(reservation: Selection) {
-    if (!api || saving) return;
+    if (!api || saving || promoRequest) return;
+    if (!promoField.hidden && promoInput.value.trim() && !appliedPromo) {
+      await applyPromo();
+      return;
+    }
     let redirecting = false;
     saving = true;
     submitError.hidden = true;
     next.disabled = true;
-    next.textContent = "Opening Stripe…";
+    promoInput.readOnly = true;
+    promoApply.disabled = true;
+    next.textContent =
+      quotedTotal === 0 ? "Confirming booking…" : "Opening Stripe…";
     submitStatus.textContent = next.textContent;
     const input = {
       slot: reservation.slot.id,
@@ -647,6 +808,7 @@ function initialiseBooking(form: HTMLFormElement) {
       email: email.value.trim(),
       action: "checkout",
       amount: quotedTotal ?? reservation.slot.amount,
+      ...(appliedPromo ? { promoCode: appliedPromo.code } : {}),
     };
     const fingerprint = JSON.stringify(input);
     if (requestFingerprint !== fingerprint) attempt = crypto.randomUUID();
@@ -660,6 +822,22 @@ function initialiseBooking(form: HTMLFormElement) {
       });
       if (response.status === 422) {
         const result: unknown = await response.json().catch(() => null);
+        if (
+          result &&
+          typeof result === "object" &&
+          "promoUnavailable" in result &&
+          result.promoUnavailable === true
+        ) {
+          appliedPromo = undefined;
+          quotedTotal = undefined;
+          showPromoStatus(
+            "This promo code is no longer available for the selected session. Try another code or clear it.",
+            true,
+          );
+          renderSummary();
+          promoInput.focus();
+          return;
+        }
         submitError.textContent =
           result &&
           typeof result === "object" &&
@@ -677,6 +855,13 @@ function initialiseBooking(form: HTMLFormElement) {
         const updatedAmount =
           "amount" in conflict ? conflict.amount : undefined;
         if (typeof updatedAmount === "number") {
+          const updatedPromo = readPromoPrice(conflict);
+          if (appliedPromo && updatedPromo) {
+            appliedPromo.discount = updatedPromo.discount;
+            showPromoStatus(
+              `Promo code applied. You save ${formatBookingPrice(updatedPromo.discount)}.`,
+            );
+          }
           quotedTotal = updatedAmount;
           renderSummary();
           submitError.textContent = `The total changed to ${formatBookingPrice(updatedAmount)}. Review the updated total before continuing.`;
@@ -722,10 +907,12 @@ function initialiseBooking(form: HTMLFormElement) {
     } finally {
       if (!redirecting) {
         saving = false;
+        promoInput.readOnly = false;
+        promoApply.disabled = false;
         submitStatus.textContent = "";
         if (active === "review") {
           next.disabled = false;
-          next.textContent = nextLabel.review;
+          renderSummary();
         }
         if (active === "payment") void showPaymentResult();
       }
@@ -747,6 +934,9 @@ function initialiseBooking(form: HTMLFormElement) {
     } else if (active === "time" && service && slot && !refreshingTimes) {
       selection = { service, slot, guests: Number(guests.value) };
       quotedTotal = undefined;
+      appliedPromo = undefined;
+      promoInput.value = "";
+      showPromoStatus("");
       show("details");
     } else if (active === "details" && selection) {
       const [firstInvalid] = guestFields.filter(checkGuestField);

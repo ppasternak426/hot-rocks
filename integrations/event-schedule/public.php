@@ -19,6 +19,7 @@ require $bookingDirectory.'/checkout.php';
 if (defined('HOT_ROCKS_FINAL_SCHEDULE')) {
     require __DIR__.'/final-inventory.php';
     require __DIR__.'/final-capacity.php';
+    require __DIR__.'/final-promo.php';
     require __DIR__.'/final-checkout.php';
 }
 
@@ -156,6 +157,32 @@ function availability(array $booking, int $guests): array
     return $slots;
 }
 
+function findBookableTicketEvent(array $booking, int $guests, string $slot, int $noticeMinutes): ?Event
+{
+    [$eventId, $date] = array_pad(explode(':', $slot, 2), 2, '');
+    if (!Event::isOccurrenceDate($date)) {
+        return null;
+    }
+    $day = CarbonImmutable::parse($date, BOOKING_TIMEZONE);
+    $today = CarbonImmutable::today(BOOKING_TIMEZONE);
+    $final = defined('HOT_ROCKS_FINAL_SCHEDULE');
+    if ($day->toDateString() !== $date || $day->lt($today) || $day->gte($today->addDays(BOOKING_HORIZON))
+        || ($final && $date < FINAL_OPENING_DATE)) {
+        return null;
+    }
+    $event = collect(findSeries($booking))->first(static fn (Event $event) => UrlUtils::encodeId($event->id) === $eventId);
+    $current = $event ? occurrence($event, $day, $booking, $noticeMinutes) : null;
+    if (!$current) {
+        return null;
+    }
+    if ($final) {
+        $occupancy = $booking['service'] === 'rituals' ? [] : finalSharedOccupancy(finalSharedSeries(), $day);
+        $current['remaining'] = finalSlotRemaining($event, $booking, $day, $current['remaining'], $occupancy);
+    }
+
+    return $current['remaining'] >= $guests ? $event : null;
+}
+
 function reserve(array $booking, int $guests, string $slot, string $name, string $email, string $attempt, int $noticeMinutes = 0): array
 {
     if ($booking['kind'] === 'appointment') {
@@ -175,25 +202,11 @@ function reserve(array $booking, int $guests, string $slot, string $name, string
     } else {
         $final = defined('HOT_ROCKS_FINAL_SCHEDULE');
         $addonName = $booking['addonName'];
-        [$eventId, $date] = array_pad(explode(':', $slot, 2), 2, '');
-        $event = collect(findSeries($booking))->first(static fn (Event $event) => UrlUtils::encodeId($event->id) === $eventId);
-        $day = Event::isOccurrenceDate($date) ? CarbonImmutable::parse($date, BOOKING_TIMEZONE) : null;
-        $today = CarbonImmutable::today(BOOKING_TIMEZONE);
-        if (!$event || !$day || $day->toDateString() !== $date || $day->lt($today) || $day->gte($today->addDays(BOOKING_HORIZON))) {
+        $event = findBookableTicketEvent($booking, $guests, $slot, $noticeMinutes);
+        if (!$event) {
             return [409, []];
         }
-
-        $current = occurrence($event, $day, $booking, $noticeMinutes);
-        if ($current && $final) {
-            if ($date < FINAL_OPENING_DATE) {
-                return [409, []];
-            }
-            $occupancy = $booking['service'] === 'rituals' ? [] : finalSharedOccupancy(finalSharedSeries(), $day);
-            $current['remaining'] = finalSlotRemaining($event, $booking, $day, $current['remaining'], $occupancy);
-        }
-        if (!$current || $current['remaining'] < $guests) {
-            return [409, []];
-        }
+        [$eventId, $date] = explode(':', $slot, 2);
 
         $fields = [
             'event_id' => $eventId,
@@ -294,6 +307,32 @@ try {
     }
 
     $slot = $data['slot'] ?? null;
+    $promo = $data['promoCode'] ?? '';
+    $final = defined('HOT_ROCKS_FINAL_SCHEDULE');
+    if (!is_string($promo) || mb_strlen($promo) > 50) {
+        sendJson(['error' => 'Enter a promo code of up to 50 characters.'], 422);
+    }
+    $promo = trim($promo);
+    if ($action === 'promo_quote' || $promo !== '') {
+        if (!$final || $booking['kind'] !== 'tickets') {
+            sendJson(['error' => 'Promo codes are available for ticketed sessions.'], 422);
+        }
+    }
+    if ($action === 'promo_quote') {
+        $promoRateKey = 'hot-rocks-promo:'.hash('sha256', $_SERVER['REMOTE_ADDR'] ?? '');
+        if (RateLimiter::tooManyAttempts($promoRateKey, 20)) {
+            sendJson(['error' => 'Too many promo code checks. Try again in a minute.'], 429);
+        }
+        RateLimiter::hit($promoRateKey, 60);
+        if ($promo === '' || !is_string($slot) || strlen($slot) > 80) {
+            sendJson(['error' => 'Enter a promo code and choose a time.'], 422);
+        }
+        $event = findBookableTicketEvent($booking, $guests, $slot, FINAL_TICKET_NOTICE_MINUTES);
+        if (!$event) {
+            sendJson(['error' => 'This time is no longer available. Choose another time.'], 409);
+        }
+        sendJson(finalPromoQuote($event, $booking['service'], $guests, $promo));
+    }
     $name = $data['name'] ?? null;
     $email = $data['email'] ?? null;
     $attempt = $data['attempt'] ?? null;
@@ -314,8 +353,8 @@ try {
         if (!is_int($amount) || $amount < 0) {
             sendJson(['error' => 'Invalid test checkout.'], 422);
         }
-        [$status, $result] = defined('HOT_ROCKS_FINAL_SCHEDULE')
-            ? startFinalCheckout($booking, $guests, $slot, $name, $email, $attempt, $amount, $origin)
+        [$status, $result] = $final
+            ? startFinalCheckout($booking, $guests, $slot, $name, $email, $attempt, $amount, $origin, $promo)
             : startPreviewCheckout($booking, $guests, $slot, $name, $email, $attempt, $amount, $origin);
         sendJson($result, $status);
     }
@@ -339,6 +378,8 @@ try {
         return $outcome;
     });
     sendJson($result, $status);
+} catch (FinalPromoUnavailable $error) {
+    sendJson(['promoUnavailable' => true, 'error' => $error->getMessage()], 422);
 } catch (Throwable $error) {
     error_log('Hot Rocks booking preview: '.$error::class);
     sendJson(['error' => 'Booking is temporarily unavailable.'], 503);

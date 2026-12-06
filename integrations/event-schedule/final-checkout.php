@@ -35,9 +35,9 @@ function verifyFinalSession(Session $session, object $record): void
     }
 }
 
-function reserveFinalCheckout(array $booking, int $guests, string $slot, string $name, string $email, string $attempt, int $expectedAmount, string $fingerprint): ?object
+function reserveFinalCheckout(array $booking, int $guests, string $slot, string $name, string $email, string $attempt, int $expectedAmount, string $fingerprint, string $promo): ?object
 {
-    return DB::transaction(static function () use ($booking, $guests, $slot, $name, $email, $attempt, $expectedAmount, $fingerprint) {
+    return DB::transaction(static function () use ($booking, $guests, $slot, $name, $email, $attempt, $expectedAmount, $fingerprint, $promo) {
         $forest = $booking['kind'] === 'appointment';
         // All tickets for the shared sauna serialize on the same row. The stock snapshot is read after locking.
         Role::query()->where('subdomain', $forest ? FOREST_SCHEDULE : SHARED_SCHEDULE)
@@ -51,8 +51,10 @@ function reserveFinalCheckout(array $booking, int $guests, string $slot, string 
         if ($sale->status !== 'unpaid' || $amount <= 0 || strtoupper($event->ticket_currency_code) !== 'GBP') {
             throw new RuntimeException('Final checkout must use an unpaid GBP sale');
         }
+        $pricing = $promo === '' ? ['amount' => $amount, 'discount' => 0] : applyFinalPromo($sale, $promo, $amount);
+        $amount = $pricing['amount'];
         if ($amount !== $expectedAmount) {
-            throw new PreviewPriceChanged($amount);
+            throw new PreviewPriceChanged($amount, $pricing['discount']);
         }
         $date = $sale->event_date;
         $start = $event->getStartDateTime($date, true, BOOKING_TIMEZONE);
@@ -82,16 +84,20 @@ function reserveFinalCheckout(array $booking, int $guests, string $slot, string 
 
 final class FinalCheckoutClosed extends RuntimeException {}
 
-function startFinalCheckout(array $booking, int $guests, string $slot, string $name, string $email, string $attempt, int $expectedAmount, string $origin): array
+function startFinalCheckout(array $booking, int $guests, string $slot, string $name, string $email, string $attempt, int $expectedAmount, string $origin, string $promo = ''): array
 {
     $stripe = previewStripe();
-    $fingerprint = hash('sha256', json_encode([$booking['service'], $guests, $slot, $name, $email, $expectedAmount], JSON_THROW_ON_ERROR));
+    $parameters = [$booking['service'], $guests, $slot, $name, $email, $expectedAmount];
+    if ($promo !== '') {
+        $parameters[] = strtolower($promo);
+    }
+    $fingerprint = hash('sha256', json_encode($parameters, JSON_THROW_ON_ERROR));
 
-    return finalCheckoutLock($attempt)->block(5, static function () use ($stripe, $booking, $guests, $slot, $name, $email, $attempt, $expectedAmount, $origin, $fingerprint) {
+    return finalCheckoutLock($attempt)->block(5, static function () use ($stripe, $booking, $guests, $slot, $name, $email, $attempt, $expectedAmount, $origin, $fingerprint, $promo) {
         try {
-            $record = finalCheckoutRecord($attempt) ?? reserveFinalCheckout($booking, $guests, $slot, $name, $email, $attempt, $expectedAmount, $fingerprint);
+            $record = finalCheckoutRecord($attempt) ?? reserveFinalCheckout($booking, $guests, $slot, $name, $email, $attempt, $expectedAmount, $fingerprint, $promo);
         } catch (PreviewPriceChanged $error) {
-            return [409, ['amount' => $error->amount]];
+            return [409, ['amount' => $error->amount, 'discount' => $error->discount]];
         } catch (FinalCheckoutClosed) {
             return [409, ['checkoutExpired' => true]];
         }
@@ -100,6 +106,12 @@ function startFinalCheckout(array $booking, int $guests, string $slot, string $n
         }
         if (!hash_equals($record->fingerprint, $fingerprint)) {
             return [422, []];
+        }
+        if ($expectedAmount === 0) {
+            if (!$record->finished) {
+                settleFinalFreeCheckout($record, Sale::query()->findOrFail($record->sale_id));
+            }
+            return [200, ['checkStatus' => true]];
         }
         if ($record->finished || $record->cancel_requested || $record->expires_at <= time()) {
             return [200, ['checkStatus' => true]];
@@ -150,6 +162,23 @@ function finishFinalCheckout(object $record, Sale $sale, string $status): void
         }
         DB::table(FINAL_CHECKOUT_TABLE)->where('attempt', $record->attempt)->update(['finished' => true]);
     });
+}
+
+function isFinalFreeCheckout(Sale $sale): bool
+{
+    return $sale->promo_code_id && (float) $sale->payment_amount === 0.0;
+}
+
+function settleFinalFreeCheckout(object $record, Sale $sale): void
+{
+    if (!isFinalFreeCheckout($sale)) {
+        throw new RuntimeException('Unexpected free booking');
+    }
+    $settled = app(SaleSettlementService::class)->settle($sale, null, 0.0, 'hot_rocks_promo', onlyWhenUnpaid: true);
+    if (!in_array($settled, ['paid', 'already_paid'], true)) {
+        throw new RuntimeException('Free booking needs reconciliation: '.$settled);
+    }
+    finishFinalCheckout($record, $sale, 'paid');
 }
 
 function reconcileFinalSession(StripeClient $stripe, object $record, Sale $sale, ?int $completedAt): void
@@ -231,11 +260,15 @@ function finalPaymentStatus(string $attempt, bool $cancel = false, ?Session $not
                 DB::table(FINAL_CHECKOUT_TABLE)->where('attempt', $attempt)->update(['cancel_requested' => true]);
                 $record->cancel_requested = true;
             }
-            reconcileFinalSession(previewStripe(), $record, $sale, $completedAt);
+            if (isFinalFreeCheckout($sale)) {
+                settleFinalFreeCheckout($record, $sale);
+            } else {
+                reconcileFinalSession(previewStripe(), $record, $sale, $completedAt);
+            }
             $sale->refresh();
         }
         $status = match ($sale->status) {
-            'paid' => str_starts_with((string) $sale->transaction_reference, 'pi_') ? 'paid' : 'review',
+            'paid' => isFinalFreeCheckout($sale) || str_starts_with((string) $sale->transaction_reference, 'pi_') ? 'paid' : 'review',
             'unpaid' => 'pending',
             'cancelled', 'expired', 'refunded' => $sale->status,
             default => 'review',

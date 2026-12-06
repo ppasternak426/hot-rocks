@@ -316,7 +316,7 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API_URL;
           >
             <legend class="sr-only">Review your booking</legend>
             <h2 tabindex="-1">Review your booking</h2>
-            <p class="booking-lede">
+            <p class="booking-lede" data-booking-payment-instruction>
               You’ll enter your payment details on Stripe.
             </p>
             <section
@@ -333,6 +333,30 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API_URL;
                 Edit guest details
               </button>
             </section>
+            <div
+              class="booking-review-block booking-field"
+              data-booking-promo
+              hidden
+            >
+              <label for="booking-promo">
+                Promo code <span>(optional)</span>
+              </label>
+              <div class="booking-promo-controls">
+                <input
+                  id="booking-promo"
+                  type="text"
+                  maxlength="50"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  aria-describedby="booking-promo-status"
+                />
+                <button type="button" class="button" data-booking-apply-promo>
+                  Apply code
+                </button>
+              </div>
+              <p id="booking-promo-status" role="status" aria-atomic="true"></p>
+            </div>
             <p
               class="booking-error"
               role="alert"
@@ -403,6 +427,10 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API_URL;
               <p data-booking-summary-date hidden></p>
             </div>
             <dl class="booking-totals" data-booking-totals hidden>
+              <div data-booking-discount hidden>
+                <dt>Promo discount</dt>
+                <dd></dd>
+              </div>
               <div class="booking-total">
                 <dt>Total</dt>
                 <dd data-booking-total></dd>

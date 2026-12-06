@@ -13,7 +13,7 @@ use Stripe\StripeClient;
 
 final class PreviewPriceChanged extends RuntimeException
 {
-    public function __construct(public readonly int $amount)
+    public function __construct(public readonly int $amount, public readonly int $discount = 0)
     {
         parent::__construct('The preview price changed');
     }
