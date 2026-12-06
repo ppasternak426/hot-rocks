@@ -17,6 +17,7 @@ const bookingDemoSchema = z
 export type DemoService = z.infer<typeof bookingDemoSchema> & {
   id: string;
   name: string;
+  bookingMode: "tickets" | "appointment";
 };
 
 const sessionSchema = z.object({
@@ -92,7 +93,13 @@ export function onlineBooking({
   )
     return;
   if (bookingMode || legacyBookingIds.has(id)) {
-    return { ...bookingDemo, id, name };
+    return {
+      ...bookingDemo,
+      id,
+      name,
+      bookingMode:
+        bookingMode ?? (id === "private" ? "appointment" : "tickets"),
+    };
   }
 }
 

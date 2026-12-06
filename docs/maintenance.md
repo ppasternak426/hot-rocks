@@ -42,7 +42,7 @@ On 1 December 2026, the bundled Studio was redeployed through the site’s File 
 
 ## Event Schedule and Stripe
 
-Manage booking prices in Event Schedule. The site shows a total after the visitor selects an available time and guest count. Availability supplies the price in pence, and checkout rechecks the sale total before sending it to Stripe. Sanity stores session content, booking mappings and guest limits. Redeploy the preview booking adapter alongside pricing changes to its code, and verify that both ticket and appointment availability return a positive GBP amount before publishing the Astro preview.
+Manage booking prices in Event Schedule. The Session step shows the price for the smallest bookable group when the calendar has an available time. The Date & time step shows remaining places, and the booking summary shows the total for the selected time and guest count. Availability supplies the price in pence, and checkout rechecks the sale total before sending it to Stripe. Sanity stores session content, booking mappings and guest limits. Redeploy the preview booking adapter alongside pricing changes to its code, and verify that both ticket and appointment availability return a positive GBP amount before publishing the Astro preview.
 
 Whisking It Up defaults to paused while its Sanity booking override is unset. To reopen it, set **Pause online booking** explicitly to off on the session document, publish it, and rebuild and deploy the site. Its seasonal notice disappears when booking is reopened. Deploy the matching booking adapter to enforce the pause on availability and checkout.
 

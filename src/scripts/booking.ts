@@ -80,6 +80,18 @@ function isSlot(item: unknown): item is Slot {
   );
 }
 
+function availablePrice(slots: Slot[]) {
+  if (!slots.length) return;
+
+  let lowest = slots[0].amount;
+  let highest = lowest;
+  for (const { amount } of slots) {
+    lowest = Math.min(lowest, amount);
+    highest = Math.max(highest, amount);
+  }
+  return { amount: formatBookingPrice(lowest), varies: lowest !== highest };
+}
+
 function initialiseBooking(form: HTMLFormElement) {
   const services: Service[] = JSON.parse(form.dataset.services ?? "[]");
   const api = form.dataset.api;
@@ -101,7 +113,6 @@ function initialiseBooking(form: HTMLFormElement) {
   );
   const timeCaption = get<HTMLElement>("[data-booking-times-caption]");
   const timeStatus = get<HTMLElement>("[data-booking-times-status]");
-  const priceGuide = get<HTMLElement>("[data-booking-price-guide]");
   const submitError = get<HTMLElement>("[data-booking-submit-error]");
   const submitStatus = get<HTMLElement>("[data-booking-submit-status]");
   const slotError = get<HTMLElement>("[data-booking-slot-error]");
@@ -154,6 +165,48 @@ function initialiseBooking(form: HTMLFormElement) {
         form.querySelector<HTMLInputElement>('input[name="service"]:checked')
           ?.value,
     );
+
+  async function fetchSlots(
+    service: string,
+    count: number,
+    signal: AbortSignal,
+  ) {
+    if (!api) throw new Error("Missing booking API");
+    const url = new URL(api);
+    url.search = new URLSearchParams({
+      service,
+      guests: String(count),
+    }).toString();
+    const response = await fetch(url, { signal, cache: "no-store" });
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error("Availability request failed");
+    const result: unknown = await response.json();
+    if (!Array.isArray(result) || !result.every(isSlot)) {
+      throw new Error("Invalid availability response");
+    }
+    return result;
+  }
+
+  async function loadSessionPrice(service: Service, label: HTMLElement) {
+    const result = await fetchSlots(
+      service.id,
+      service.minGuests,
+      AbortSignal.timeout(10000),
+    );
+    if (!result) return;
+    const price = availablePrice(result);
+    if (!price) return;
+
+    const unit =
+      service.bookingMode === "appointment"
+        ? "per booking"
+        : service.minGuests === 1
+          ? "per person"
+          : `for ${service.minGuests}`;
+    label.textContent = ` · ${price.varies ? "from " : ""}${price.amount} ${unit}`;
+    label.hidden = false;
+  }
+
   function setGuests(service: Service, count = service.minGuests) {
     guests.replaceChildren(
       ...Array.from(
@@ -170,6 +223,7 @@ function initialiseBooking(form: HTMLFormElement) {
 
   function renderTimes(direction?: number) {
     const candidates = slots.filter(({ date }) => date === selectedDay);
+    const service = currentService();
     timeAnimation?.cancel();
     times.setAttribute("aria-busy", String(refreshingTimes));
     times.replaceChildren(
@@ -181,15 +235,21 @@ function initialiseBooking(form: HTMLFormElement) {
         input.value = slot.id;
         input.checked = selectedSlot === slot.id;
         input.disabled = refreshingTimes;
-        const price = document.createElement("span");
-        price.className = "booking-time-price";
-        price.textContent = formatBookingPrice(slot.amount);
-        price.hidden = refreshingTimes;
-        label.append(input, `${slot.time} `, price);
+        const remaining = document.createElement("span");
+        remaining.className = "booking-time-remaining";
+        remaining.hidden = refreshingTimes;
+        if (service?.bookingMode === "appointment") {
+          remaining.textContent = "1 booking left";
+        } else if (service?.id === "sauna-and-steak-for-two") {
+          const couples = Math.floor(slot.remaining / 2);
+          remaining.textContent = `${couples} ${couples === 1 ? "couple" : "couples"} left`;
+        } else {
+          remaining.textContent = `${slot.remaining} ${slot.remaining === 1 ? "place" : "places"} left`;
+        }
+        label.append(input, `${slot.time} `, remaining);
         return label;
       }),
     );
-    renderPriceGuide();
     const count = candidates.length;
     renderTimeCaption(count);
     if (active === "time") next.disabled = refreshingTimes || !selectedSlot;
@@ -212,23 +272,6 @@ function initialiseBooking(form: HTMLFormElement) {
         { duration: 180, easing: "cubic-bezier(0.16, 1, 0.3, 1)" },
       );
     }
-  }
-
-  function renderPriceGuide() {
-    priceGuide.hidden = refreshingTimes || slots.length === 0;
-    if (priceGuide.hidden) return;
-
-    let lowest = slots[0].amount;
-    let highest = lowest;
-    for (const { amount } of slots) {
-      lowest = Math.min(lowest, amount);
-      highest = Math.max(highest, amount);
-    }
-    const price = formatBookingPrice(lowest);
-    priceGuide.textContent =
-      lowest === highest
-        ? `${price} total for ${guestCountLabel()}`
-        : `From ${price} for ${guestCountLabel()}`;
   }
 
   function renderTimeCaption(count: number) {
@@ -314,22 +357,14 @@ function initialiseBooking(form: HTMLFormElement) {
     availabilityContact.hidden = true;
     const service = currentService();
     try {
-      if (!api || !service) throw new Error();
-      const url = new URL(api);
-      url.search = new URLSearchParams({
-        service: service.id,
-        guests: guests.value,
-      }).toString();
-      const response = await fetch(url, {
-        signal: controller.signal,
-        cache: "no-store",
-      });
-      const unavailable = response.status === 404;
-      if (!response.ok && !unavailable) throw new Error();
-      const result: unknown = unavailable ? [] : await response.json();
-      if (!Array.isArray(result) || !result.every(isSlot)) throw new Error();
+      if (!service) throw new Error();
+      const result = await fetchSlots(
+        service.id,
+        Number(guests.value),
+        controller.signal,
+      );
       if (controller.signal.aborted) return;
-      slots = result;
+      slots = result ?? [];
       const restored = slots.find(({ id }) => id === previousSlot);
       const first = restored ?? slots[0];
       selectedDay = slots.some(({ date }) => date === previousDay)
@@ -347,7 +382,7 @@ function initialiseBooking(form: HTMLFormElement) {
       }
       dateStatus.textContent = first
         ? ""
-        : unavailable
+        : result === null
           ? "Online booking is unavailable for this session."
           : "No slots fit this group. Try another guest count or session.";
       availabilityContact.hidden = Boolean(first);
@@ -992,6 +1027,16 @@ function initialiseBooking(form: HTMLFormElement) {
     void showPaymentResult();
   } else {
     show("session", false);
+    if (api) {
+      void Promise.allSettled(
+        services.map((service) =>
+          loadSessionPrice(
+            service,
+            get<HTMLElement>(`[data-booking-session-price="${service.id}"]`),
+          ),
+        ),
+      );
+    }
   }
   window.addEventListener("pageshow", (event) => {
     if (event.persisted && active === "review" && saving) {
