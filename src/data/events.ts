@@ -4,6 +4,7 @@ import { sanityClient } from "sanity:client";
 const eventSchema = z.object({
   slug: z.string().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
   title: z.string().trim().min(1),
+  shortDescription: z.string().trim().nullish(),
   description: z.string().trim().min(1),
   startsAt: z.iso.datetime({ offset: true }),
   image: z
@@ -21,6 +22,7 @@ export type SaunaEvent = z.infer<typeof eventSchema>;
 const eventProjection = `{
   "slug": slug.current,
   title,
+  shortDescription,
   description,
   startsAt,
   "image": select(defined(image.asset) => image {

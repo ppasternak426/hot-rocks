@@ -28,6 +28,8 @@ The connector returned 404 when creating the custom preview site. The signed-in 
 
 ## Sanity
 
+In **Events**, enter a short description for the homepage feature and a long description for the event page. Choose the homepage features in **Homepage events**. Existing featured events without a short description keep their previous display.
+
 Run the Studio locally and check its build using the commands in the [README](../README.md). Schema and Studio changes are separate from website deployment. The README documents a Studio deploy command, but verify the intended Studio and access before using it. Publishing Sanity content changes the published dataset; it does not itself prove that a static website has rebuilt. A deploy webhook is described as a future setup in the README; its existence has not been verified.
 
 Edit the About page timeline in **About → Timeline**. Add milestones with a free-text date label, a title, a short description and an optional photo with alternative text. Drag milestones into display order. Review any sample copy and confirm dates before publishing, then rebuild the Astro site to show the timeline.

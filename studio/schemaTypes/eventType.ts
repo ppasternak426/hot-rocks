@@ -25,7 +25,15 @@ export const eventType = defineType({
           ),
     }),
     defineField({
+      name: 'shortDescription',
+      description: 'A brief introduction for the featured event on the homepage.',
+      type: 'text',
+      rows: 2,
+    }),
+    defineField({
       name: 'description',
+      title: 'Long description',
+      description: 'The full description shown on the event’s own page.',
       type: 'text',
       rows: 4,
       validation: (rule) => rule.required(),
