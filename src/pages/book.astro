@@ -92,33 +92,36 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API_URL;
             <legend class="sr-only">Choose a session</legend>
             <h2 tabindex="-1">Choose a session</h2>
             <p class="booking-lede">Choose a session to see available times.</p>
-            {groups.map(({ label, services }) => (
-              <fieldset class="booking-service-group">
-                <legend>{label}</legend>
-                {services.map((service) => (
-                  <label class="booking-service">
-                    <input
-                      type="radio"
-                      name="service"
-                      value={service.id}
-                      required
-                    />
-                    <span class="booking-service-name">
-                      <strong>{service.name}</strong>
-                      <span>
-                        {formatSampleDuration(service.minutes)}
-                        <span
-                          data-booking-session-price={service.id}
-                          hidden
-                        ></span>
-                        {service.note && <> · {service.note}</>}
+            <p data-booking-catalog-status role="status" hidden></p>
+            <div data-booking-catalog>
+              {groups.map(({ label, services }) => (
+                <fieldset class="booking-service-group">
+                  <legend>{label}</legend>
+                  {services.map((service) => (
+                    <label class="booking-service">
+                      <input
+                        type="radio"
+                        name="service"
+                        value={service.id}
+                        required
+                      />
+                      <span class="booking-service-name">
+                        <strong>{service.name}</strong>
+                        <span>
+                          {formatSampleDuration(service.minutes)}
+                          <span
+                            data-booking-session-price={service.id}
+                            hidden
+                          ></span>
+                          {service.note && <> · {service.note}</>}
+                        </span>
                       </span>
-                    </span>
-                  </label>
-                ))}
-              </fieldset>
-            ))}
-            {!sessions.length && <p>No sessions are currently available.</p>}
+                    </label>
+                  ))}
+                </fieldset>
+              ))}
+            </div>
+
             {unconfiguredSessions.length > 0 && (
               <div class="booking-service-group">
                 <h3>More sessions</h3>

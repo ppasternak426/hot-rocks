@@ -1,3 +1,4 @@
+import {ticketedSessionType} from './ticketedSessionType'
 import {contentTypes} from './contentTypes'
 import {eventType} from './eventType'
 import {homepageEventsType} from './homepageEventsType'
@@ -9,6 +10,7 @@ export const schemaTypes = [
   eventType,
   homepageEventsType,
   saunaSessionType,
+  ticketedSessionType,
   homepageSessionsType,
   homepageOpinionsType,
   ...contentTypes,

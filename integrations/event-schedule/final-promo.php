@@ -5,6 +5,7 @@ use App\Models\Event;
 use App\Models\PromoCode;
 use App\Models\Sale;
 use App\Models\SaleTicket;
+use Illuminate\Support\Facades\DB;
 
 final class FinalPromoUnavailable extends RuntimeException {}
 
@@ -12,8 +13,12 @@ function finalPromoCode(Event $event, string $code, bool $reserve = false): Prom
 {
     $query = $event->promoCodes()->whereRaw('LOWER(code) = ?', [strtolower($code)]);
     $promo = ($reserve ? $query->lockForUpdate() : $query)->first();
+    if (!$promo && $event->dated_legacy_event_id) {
+        $source = Event::query()->with('tickets')->findOrFail($event->dated_legacy_event_id);
+        $sourceQuery = $source->promoCodes()->whereRaw('LOWER(code) = ?', [strtolower($code)]);
+        $promo = ($reserve ? $sourceQuery->lockForUpdate() : $sourceQuery)->first();
+    }
     if ($promo) {
-        $promo->setRelation('event', $event);
         if ($promo->isValid()) {
             return $promo;
         }
@@ -36,26 +41,44 @@ function finalDiscountedTotal(int $subtotal, int $discount): array
     return ['amount' => $total, 'discount' => $subtotal - $total];
 }
 
-function finalPromoQuote(Event $event, string $service, int $guests, string $code): array
+function finalPromoDiscount(PromoCode $promo, Event $event, iterable $lines): int
+{
+    if ((int) $promo->event_id !== (int) $event->id && !empty($promo->ticket_ids)) {
+        $sourceTicket = $promo->event->tickets()->sole();
+        if (!$promo->appliesToTicket($sourceTicket->id)) {
+            return 0;
+        }
+        $promo = clone $promo;
+        $promo->ticket_ids = [$event->tickets->sole()->id];
+    }
+
+    return (int) round($promo->calculateDiscount($lines) * 100);
+}
+
+function finalPromoQuote(Event $event, array|string $booking, int $guests, string $code): array
 {
     $ticket = $event->tickets->first();
-    $quantity = finalTicketsPerOrder($service, $guests);
+    $quantity = finalTicketsPerOrder($booking, $guests);
     $line = new SaleTicket(['ticket_id' => $ticket->id, 'quantity' => $quantity]);
     $line->setRelation('ticket', $ticket->setRelation('event', $event));
     $subtotal = (int) round($ticket->lineSubtotalAfterVolumeDiscount($quantity) * 100);
-    $discount = (int) round(finalPromoCode($event, $code)->calculateDiscount([$line]) * 100);
+    $discount = finalPromoDiscount(finalPromoCode($event, $code), $event, [$line]);
 
     return finalDiscountedTotal($subtotal, $discount);
 }
 
 function applyFinalPromo(Sale $sale, string $code, int $subtotal): array
 {
-    $promo = finalPromoCode($sale->event, $code, reserve: true);
+    $event = $sale->event;
+    if (function_exists('datedInventoryEnabled') && datedInventoryEnabled()) {
+        $event->dated_legacy_event_id = DB::table(DATED_SESSIONS)->where('event_id', $event->id)->value('legacy_event_id');
+    }
+    $promo = finalPromoCode($event, $code, reserve: true);
     $sale->loadMissing('saleTickets.ticket');
     foreach ($sale->saleTickets as $line) {
         $line->ticket->setRelation('event', $sale->event);
     }
-    $discount = (int) round($promo->calculateDiscount($sale->saleTickets) * 100);
+    $discount = finalPromoDiscount($promo, $event, $sale->saleTickets);
     $price = finalDiscountedTotal($subtotal, $discount);
     $promo->increment('times_used');
     $sale->promo_code_id = $promo->id;

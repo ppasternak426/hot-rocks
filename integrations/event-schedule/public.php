@@ -18,6 +18,8 @@ require $bookingDirectory.'/booking-source.php';
 require $bookingDirectory.'/checkout.php';
 if (defined('HOT_ROCKS_FINAL_SCHEDULE')) {
     require __DIR__.'/final-inventory.php';
+    require __DIR__.'/dated-types.php';
+    require __DIR__.'/dated-inventory.php';
     require __DIR__.'/final-capacity.php';
     require __DIR__.'/final-promo.php';
     require __DIR__.'/final-checkout.php';
@@ -75,6 +77,9 @@ function occurrence(Event $event, CarbonImmutable $day, array $booking, int $not
         return null;
     }
 
+    if (($booking['dated'] ?? false) && (int) $event->dated_people !== $booking['peoplePerTicket']) {
+        return null;
+    }
     if ((!$booking['legacy'] && $event->tickets->count() !== 1) || $ticket->is_pass || (float) $ticket->price <= 0 || $event->ticket_currency_code !== 'GBP'
         || (int) $event->expire_unpaid_tickets < 1 || $ticket->isAllocated($date)) {
         return null;
@@ -97,7 +102,7 @@ function occurrence(Event $event, CarbonImmutable $day, array $booking, int $not
     ];
 }
 
-function availability(array $booking, int $guests): array
+function availability(array $booking, int $guests, bool $includeSoldOut = false): array
 {
     $final = defined('HOT_ROCKS_FINAL_SCHEDULE');
     $today = CarbonImmutable::today(BOOKING_TIMEZONE);
@@ -133,25 +138,37 @@ function availability(array $booking, int $guests): array
     }
 
     $slots = [];
-    $sharedSeries = $final && $booking['service'] !== 'rituals' ? finalSharedSeries() : [];
+    $dated = $booking['dated'] ?? false;
+    $sharedSeries = $final && !$dated && $booking['service'] !== 'rituals' ? finalSharedSeries() : [];
     $occupancyByDate = [];
-    foreach (findSeries($booking) as $event) {
-        for ($day = $today; $day->lt($horizon); $day = $day->addDay()) {
+    $events = $dated ? datedEntriesBetween($today, $horizon, $booking['service'])->get() : findSeries($booking);
+    foreach ($events as $event) {
+        $firstDay = $dated ? datedEventDay($event) : $today;
+        $lastDay = $dated ? $firstDay->addDay() : $horizon;
+        for ($day = $firstDay; $day->lt($lastDay); $day = $day->addDay()) {
             if ($final && $day->toDateString() < FINAL_OPENING_DATE) {
                 continue;
             }
             $slot = occurrence($event, $day, $booking, $final ? FINAL_TICKET_NOTICE_MINUTES : CHECKOUT_WINDOW_MINUTES);
             if ($slot && $final) {
-                $occupancy = $occupancyByDate[$slot['date']] ??= finalSharedOccupancy($sharedSeries, $day);
-                $slot['remaining'] = finalSlotRemaining($event, $booking, $day, $slot['remaining'], $occupancy);
+                $shares = $dated ? $event->dated_shared : $booking['service'] !== 'rituals';
+                $occupancy = $shares ? ($occupancyByDate[$slot['date']] ??= $dated
+                    ? datedSharedOccupancy($day) : finalSharedOccupancy($sharedSeries, $day)) : [];
+                $slot['remaining'] = $dated
+                    ? datedSlotRemaining($event, $day, $slot['remaining'], $occupancy)
+                    : finalSlotRemaining($event, $booking, $day, $slot['remaining'], $occupancy);
             }
-            if ($slot && $slot['remaining'] >= $guests) {
-                $quantity = $final ? finalTicketsPerOrder($booking['service'], $guests) : $guests;
+            $max = $booking['max'];
+            if ($dated && $slot && (int) $event->tickets->first()->max_per_order > 0) {
+                $max = min($max, (int) $event->dated_people * (int) $event->tickets->first()->max_per_order);
+            }
+            if ($slot && (($slot['remaining'] >= $guests && $max >= $guests) || $includeSoldOut)) {
+                $quantity = $final ? finalTicketsPerOrder($booking, $guests) : $guests;
                 $ticketTotal = $event->tickets->first()->lineSubtotalAfterVolumeDiscount($quantity);
                 $addon = $booking['addonName'] === null ? null : $event->addons->firstWhere('type', $booking['addonName']);
                 $slot['amount'] = (int) round(100 * ($ticketTotal + (float) ($addon?->price ?? 0)));
                 if ($slot['amount'] > 0) {
-                    $slot['maxGuests'] = min($booking['max'], $slot['remaining']);
+                    $slot['maxGuests'] = min($max, $slot['remaining']);
                     $slots[] = $slot;
                 }
             }
@@ -175,12 +192,21 @@ function findBookableTicketEvent(array $booking, int $guests, string $slot, int 
         || ($final && $date < FINAL_OPENING_DATE)) {
         return null;
     }
-    $event = collect(findSeries($booking))->first(static fn (Event $event) => UrlUtils::encodeId($event->id) === $eventId);
+    $dated = $booking['dated'] ?? false;
+    $events = $dated ? datedEntriesBetween($day, $day->addDay(), $booking['service'])->get() : findSeries($booking);
+    $event = collect($events)->first(static fn (Event $event) => UrlUtils::encodeId($event->id) === $eventId);
     $current = $event ? occurrence($event, $day, $booking, $noticeMinutes) : null;
     if (!$current) {
         return null;
     }
-    if ($final) {
+    if ($dated) {
+        $ticket = $event->tickets->sole();
+        if ((int) $ticket->max_per_order > 0 && finalTicketsPerOrder($booking, $guests) > (int) $ticket->max_per_order) {
+            return null;
+        }
+        $occupancy = $event->dated_shared ? datedSharedOccupancy($day) : [];
+        $current['remaining'] = datedSlotRemaining($event, $day, $current['remaining'], $occupancy);
+    } elseif ($final) {
         $occupancy = $booking['service'] === 'rituals' ? [] : finalSharedOccupancy(finalSharedSeries(), $day);
         $current['remaining'] = finalSlotRemaining($event, $booking, $day, $current['remaining'], $occupancy);
     }
@@ -218,7 +244,7 @@ function reserve(array $booking, int $guests, string $slot, string $name, string
             'event_date' => $date,
             'name' => $name,
             'email' => $email,
-            'tickets' => [UrlUtils::encodeId($event->tickets->first()->id) => $final ? finalTicketsPerOrder($booking['service'], $guests) : $guests],
+            'tickets' => [UrlUtils::encodeId($event->tickets->first()->id) => $final ? finalTicketsPerOrder($booking, $guests) : $guests],
         ];
         if ($addonName !== null) {
             $fields['addons'] = [UrlUtils::encodeId($event->addons->firstWhere('type', $addonName)->id) => 1];
@@ -294,6 +320,33 @@ try {
             : previewPaymentStatus($attempt, $action === 'cancel_checkout');
         sendJson($result, $status);
     }
+    if ($method === 'GET' && $action === 'catalog' && defined('HOT_ROCKS_FINAL_SCHEDULE')) {
+        eventScheduleApp();
+        if (!datedInventoryEnabled()) {
+            sendJson(['mode' => 'legacy']);
+        }
+        $today = CarbonImmutable::today(BOOKING_TIMEZONE);
+        $active = datedEntriesBetween($today, $today->addDays(BOOKING_HORIZON))->distinct()->pluck('hr.service');
+        $services = [];
+        foreach ($active as $id) {
+            $type = datedTicketTypes()[$id] ?? null;
+            $booking = $type ? datedBookingSource($id) : null;
+            if (!$booking) {
+                continue;
+            }
+            $slots = availability($booking, $booking['min'], includeSoldOut: true);
+            if (!$slots) {
+                continue;
+            }
+            $services[] = [
+                'id' => $id, 'name' => $type['name'], 'group' => $type['group'], 'minutes' => $type['minutes'],
+                'bookingMode' => 'tickets', 'minGuests' => $booking['min'], 'maxGuests' => $booking['max'],
+                'peoplePerTicket' => $booking['peoplePerTicket'], 'note' => (string) ($type['note'] ?? ''),
+                'soldOut' => !array_filter($slots, static fn (array $slot) => $slot['maxGuests'] >= $booking['min']),
+            ];
+        }
+        sendJson(['mode' => 'dated', 'services' => $services]);
+    }
     $service = $data['service'] ?? null;
     $guests = filter_var($data['guests'] ?? null, FILTER_VALIDATE_INT);
     if (!isBookingSlug($service) || !$guests || $guests < 1) {
@@ -304,7 +357,8 @@ try {
     if (!$booking) {
         sendJson(['error' => 'Online booking is unavailable for this session. Contact us to enquire.'], 404);
     }
-    if ($guests < $booking['min'] || $guests > $booking['max']) {
+    if ($guests < $booking['min'] || $guests > $booking['max']
+        || ($guests % ($booking['peoplePerTicket'] ?? 1)) !== 0) {
         sendJson(['error' => 'Invalid guest count for this session.'], 422);
     }
     if ($method === 'GET') {
@@ -336,7 +390,7 @@ try {
         if (!$event) {
             sendJson(['error' => 'This time is no longer available. Choose another time.'], 409);
         }
-        sendJson(finalPromoQuote($event, $booking['service'], $guests, $promo));
+        sendJson(finalPromoQuote($event, $booking, $guests, $promo));
     }
     $name = $data['name'] ?? null;
     $email = $data['email'] ?? null;

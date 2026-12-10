@@ -56,6 +56,11 @@ if (!$lock || !flock($lock, LOCK_EX | LOCK_NB)) {
     throw new RuntimeException('Schedule installation is already running');
 }
 
+if (Schema::hasTable('hot_rocks_dated_settings')
+    && DB::table('hot_rocks_dated_settings')->where('id', 1)->where('enabled', true)->exists()) {
+    throw new RuntimeException('Dated inventory is already enabled');
+}
+
 if (!Schema::hasTable('hot_rocks_checkouts')) {
     Schema::create('hot_rocks_checkouts', static function (Blueprint $table): void {
         $table->uuid('attempt')->primary();
@@ -116,7 +121,7 @@ DB::transaction(static function (): void {
         $event->is_private = true;
         $event->expire_unpaid_tickets = 2;
         $event->save();
-        $event->tickets()->update(['max_per_order' => finalTicketsPerOrder($service, FINAL_OFFERS[$service][4])]);
+        $event->tickets()->update(['max_per_order' => intdiv(FINAL_OFFERS[$service][4], FINAL_OFFERS[$service][3])]);
     }
 
     AppointmentType::query()->firstOrCreate(['role_id' => $forest->id, 'slug' => 'forest-view-private'], [

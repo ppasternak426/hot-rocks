@@ -1,4 +1,9 @@
-import { bookingSteps, formatBookingPrice } from "../data/booking-demo";
+import {
+  bookingSteps,
+  formatBookingPrice,
+  formatSampleDuration,
+  sessionGroups,
+} from "../data/booking-demo";
 import type { DemoService as Service } from "../data/sessions";
 import { enhanceGuestSelector } from "./booking-guests";
 import {
@@ -98,8 +103,76 @@ function availablePrice(slots: Slot[]) {
   return { amount: formatBookingPrice(lowest), varies: lowest !== highest };
 }
 
+function isDatedService(item: unknown): item is Service {
+  if (!item || typeof item !== "object") return false;
+
+  const service = item as Partial<Service>;
+  const integers = [
+    service.minutes,
+    service.minGuests,
+    service.maxGuests,
+    service.peoplePerTicket,
+  ];
+  return (
+    typeof service.id === "string" &&
+    /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(service.id) &&
+    typeof service.name === "string" &&
+    typeof service.note === "string" &&
+    service.bookingMode === "tickets" &&
+    sessionGroups.some(({ id }) => id === service.group) &&
+    integers.every(
+      (value) =>
+        typeof value === "number" && Number.isSafeInteger(value) && value > 0,
+    ) &&
+    service.minGuests === service.peoplePerTicket &&
+    (service.maxGuests ?? 0) >= (service.minGuests ?? 1) &&
+    typeof service.soldOut === "boolean"
+  );
+}
+
+function renderCatalog(container: HTMLElement, services: Service[]) {
+  const groups = sessionGroups.flatMap(({ id, label }) => {
+    const choices = services.filter((service) => service.group === id);
+    if (!choices.length) return [];
+
+    const group = document.createElement("fieldset");
+    group.className = "booking-service-group";
+    const legend = document.createElement("legend");
+    legend.textContent = label;
+    group.append(legend);
+    for (const service of choices) {
+      const row = document.createElement("label");
+      row.className = "booking-service";
+      const input = document.createElement("input");
+      input.type = "radio";
+      input.name = "service";
+      input.value = service.id;
+      input.required = true;
+      input.disabled = service.soldOut === true;
+
+      const name = document.createElement("span");
+      name.className = "booking-service-name";
+      const title = document.createElement("strong");
+      title.textContent = service.name;
+      const details = document.createElement("span");
+      details.textContent = formatSampleDuration(service.minutes);
+      const price = document.createElement("span");
+      price.dataset.bookingSessionPrice = service.id;
+      price.hidden = !service.soldOut;
+      if (service.soldOut) price.textContent = " · Sold out";
+      details.append(price);
+      if (service.note) details.append(` · ${service.note}`);
+      name.append(title, details);
+      row.append(input, name);
+      group.append(row);
+    }
+    return [group];
+  });
+  container.replaceChildren(...groups);
+}
+
 function initialiseBooking(form: HTMLFormElement) {
-  const services: Service[] = JSON.parse(form.dataset.services ?? "[]");
+  let services: Service[] = JSON.parse(form.dataset.services ?? "[]");
   const api = form.dataset.api;
   const get = <T extends Element>(selector: string) => {
     const element = form.querySelector<T>(selector);
@@ -224,13 +297,22 @@ function initialiseBooking(form: HTMLFormElement) {
       : service.minGuests;
     guestsLabel.textContent = couple ? "Booking" : "Guests";
     guestsField.hidden = !slot;
+    const increment = service.peoplePerTicket ?? 1;
+    const countOptions = Math.max(
+      0,
+      Math.floor((max - service.minGuests) / increment) + 1,
+    );
     guests.replaceChildren(
-      ...Array.from({ length: max - service.minGuests + 1 }, (_, index) => {
-        const value = String(service.minGuests + index);
-        return new Option(couple ? "1 booking for 2" : value, value);
+      ...Array.from({ length: countOptions }, (_, index) => {
+        const value = String(service.minGuests + index * increment);
+        return new Option(
+          couple && countOptions === 1 ? "1 booking for 2" : value,
+          value,
+        );
       }),
     );
-    guests.value = String(Math.min(count, max));
+    const upper = service.minGuests + (countOptions - 1) * increment;
+    guests.value = String(Math.min(count, upper));
     syncGuests?.();
   }
 
@@ -543,7 +625,9 @@ function initialiseBooking(form: HTMLFormElement) {
     next.textContent = nextLabel[step];
     next.formNoValidate = step === "details";
     next.disabled =
-      step === "time" ? !pricedSlot : step === "session" && !services.length;
+      step === "time"
+        ? !pricedSlot
+        : step === "session" && !services.some(({ soldOut }) => !soldOut);
     if (step === "review") {
       promoField.hidden = selection?.service.id === "private";
       get("[data-booking-guest-summary]").textContent =
@@ -830,6 +914,7 @@ function initialiseBooking(form: HTMLFormElement) {
           form.reset();
           selection = undefined;
           show("session");
+          void loadCatalog();
         }
         break;
       }
@@ -1088,28 +1173,89 @@ function initialiseBooking(form: HTMLFormElement) {
     }
   });
 
-  const requested = new URLSearchParams(window.location.search).get("session");
-  for (const input of form.querySelectorAll<HTMLInputElement>(
-    'input[name="service"]',
-  )) {
-    input.checked = input.value === requested;
+  async function loadCatalog() {
+    const catalog = get<HTMLElement>("[data-booking-catalog]");
+    const status = get<HTMLElement>("[data-booking-catalog-status]");
+    catalog.hidden = Boolean(api);
+    next.disabled = Boolean(api);
+    if (api) {
+      status.hidden = false;
+      status.textContent = "Checking sessions…";
+      try {
+        const url = new URL(api);
+        url.search = new URLSearchParams({ action: "catalog" }).toString();
+        const response = await fetch(url, {
+          cache: "no-store",
+          signal: AbortSignal.timeout(20000),
+        });
+        // The separate demo backend has no catalog endpoint.
+        if (response.status !== 422) {
+          if (!response.ok) throw new Error("Booking catalog unavailable");
+          const result: unknown = await response.json();
+          if (!result || typeof result !== "object" || !("mode" in result)) {
+            throw new Error("Invalid booking catalog");
+          }
+          if (result.mode === "dated") {
+            if (
+              !("services" in result) ||
+              !Array.isArray(result.services) ||
+              !result.services.every(isDatedService)
+            ) {
+              throw new Error("Invalid ticketed sessions");
+            }
+            services = [
+              ...result.services,
+              ...services.filter(
+                ({ bookingMode }) => bookingMode === "appointment",
+              ),
+            ];
+            renderCatalog(catalog, services);
+          } else if (result.mode !== "legacy") {
+            throw new Error("Unknown booking catalog mode");
+          }
+        }
+        status.hidden = true;
+      } catch {
+        status.textContent =
+          "Sessions are temporarily unavailable. Reload the page to try again.";
+        return;
+      }
+    }
+    catalog.hidden = false;
+    const requested = new URLSearchParams(window.location.search).get(
+      "session",
+    );
+    for (const input of catalog.querySelectorAll<HTMLInputElement>(
+      'input[name="service"]',
+    )) {
+      input.checked = !input.disabled && input.value === requested;
+    }
+    if (!services.length) {
+      status.textContent = "No sessions are currently available.";
+      status.hidden = false;
+    }
+    show("session", false);
+    if (api) {
+      void Promise.allSettled(
+        services
+          .filter(({ soldOut }) => !soldOut)
+          .map((service) =>
+            loadSessionPrice(
+              service,
+              get<HTMLElement>(`[data-booking-session-price="${service.id}"]`),
+            ),
+          ),
+      );
+    }
   }
+
   form.inert = false;
   if (paymentReturn && api) {
     show("payment");
     void showPaymentResult();
   } else {
     show("session", false);
-    if (api) {
-      void Promise.allSettled(
-        services.map((service) =>
-          loadSessionPrice(
-            service,
-            get<HTMLElement>(`[data-booking-session-price="${service.id}"]`),
-          ),
-        ),
-      );
-    }
+    void loadCatalog();
   }
   window.addEventListener("pageshow", (event) => {
     if (event.persisted && active === "review" && saving) {

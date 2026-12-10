@@ -18,6 +18,8 @@ export type DemoService = z.infer<typeof bookingDemoSchema> & {
   id: string;
   name: string;
   bookingMode: "tickets" | "appointment";
+  peoplePerTicket?: number;
+  soldOut?: boolean;
 };
 
 const sessionSchema = z.object({

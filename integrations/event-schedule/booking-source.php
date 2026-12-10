@@ -14,6 +14,10 @@ function bookingSource(string $service): ?array
         return null;
     }
 
+    if (defined('HOT_ROCKS_FINAL_SCHEDULE') && $service !== FOREST_SERVICE && datedInventoryEnabled()) {
+        return datedBookingSource($service);
+    }
+
     $documents = Http::acceptJson()->connectTimeout(2)->timeout(5)
         ->get('https://mdwbejwr.api.sanity.io/v2026-03-01/data/query/production', [
             'perspective' => 'published',

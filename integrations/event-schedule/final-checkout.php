@@ -42,6 +42,10 @@ function reserveFinalCheckout(array $booking, int $guests, string $slot, string 
         // All tickets for the shared sauna serialize on the same row. The stock snapshot is read after locking.
         Role::query()->where('subdomain', $forest ? FOREST_SCHEDULE : SHARED_SCHEDULE)
             ->where('is_deleted', false)->lockForUpdate()->firstOrFail();
+        if (!$forest && function_exists('datedInventoryEnabled')
+            && (bool) ($booking['dated'] ?? false) !== datedInventoryEnabled(fresh: true)) {
+            return null;
+        }
         $sale = reservePreviewSale($booking, $guests, $slot, $name, $email, $attempt);
         if (!$sale) {
             return null;

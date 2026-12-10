@@ -1,0 +1,22 @@
+<div class="fields">
+    <label>Session type
+        <select name="service" required>
+            @foreach ($types as $id => $type)
+                <option value="{{ $id }}" @selected(($slot['service'] ?? null) === $id)>{{ $type['name'] }}</option>
+            @endforeach
+        </select>
+    </label>
+    @if ($isTemplate)
+        <label>Day
+            <select name="weekday" required>
+                @foreach ([5 => 'Friday', 6 => 'Saturday', 0 => 'Sunday'] as $number => $name)
+                    <option value="{{ $number }}" @selected(($slot['day'] ?? 5) === $number)>{{ $name }}</option>
+                @endforeach
+            </select>
+        </label>
+    @endif
+    <label>Start time <input name="time" type="time" value="{{ $slot['time'] ?? '' }}" required></label>
+    <label>Minutes <input name="minutes" type="number" min="15" max="480" value="{{ $slot['minutes'] ?? '' }}" required></label>
+    <label>Price (£) <input name="price" type="number" min="0.30" max="10000" step="0.01" value="{{ isset($slot['price']) ? number_format($slot['price'] / 100, 2, '.', '') : '' }}" required></label>
+    <label>Tickets <input name="quantity" type="number" min="1" max="500" value="{{ $slot['quantity'] ?? '' }}" required></label>
+</div>

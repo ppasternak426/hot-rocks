@@ -59,9 +59,9 @@ function finalSeries(): array
     return $series;
 }
 
-function finalTicketsPerOrder(string $service, int $guests): int
+function finalTicketsPerOrder(array|string $booking, int $guests): int
 {
-    return intdiv($guests, FINAL_OFFERS[$service][3]);
+    return intdiv($guests, is_array($booking) ? $booking['min'] : FINAL_OFFERS[$booking][3]);
 }
 
 function finalInventoryPerOccurrence(string $service): int
