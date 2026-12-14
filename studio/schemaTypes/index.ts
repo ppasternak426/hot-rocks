@@ -1,3 +1,4 @@
+import {bookingResource, bookingSettings} from './booking'
 import {ticketedSessionType} from './ticketedSessionType'
 import {contentTypes} from './contentTypes'
 import {eventType} from './eventType'
@@ -7,6 +8,8 @@ import {saunaSessionType} from './saunaSessionType'
 import {homepageSessionsType} from './homepageSessionsType'
 
 export const schemaTypes = [
+  bookingResource,
+  bookingSettings,
   eventType,
   homepageEventsType,
   saunaSessionType,

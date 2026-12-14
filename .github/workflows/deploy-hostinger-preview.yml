@@ -2,6 +2,12 @@ name: Deploy Astro preview to Hostinger
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      ["src/**", "public/**", ".github/workflows/deploy-hostinger-preview.yml"]
+  schedule:
+    - cron: "7,22,37,52 * * * *"
 
 permissions:
   contents: read
@@ -15,8 +21,31 @@ env:
   PUBLIC_BOOKING_API_URL: https://schedule.thehotrockssauna.co.uk/hot-rocks-booking.php
 
 jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    outputs:
+      revision: ${{ steps.content.outputs.revision }}
+      deploy: ${{ steps.content.outputs.deploy }}
+    steps:
+      - name: Compare published content with the last successful preview
+        id: content
+        run: |
+          set -euo pipefail
+          curl -fsS --retry 2 --max-time 30 --get \
+            'https://mdwbejwr.api.sanity.io/v2026-03-01/data/query/production' \
+            --data-urlencode 'perspective=published' \
+            --data-urlencode 'query=*[!(_id in path("_.**"))] | order(_id asc){_id,_rev}' > "$RUNNER_TEMP/content.json"
+          jq -e '.result | length > 0' "$RUNNER_TEMP/content.json" > /dev/null
+          revision=$(jq -cS '.result' "$RUNNER_TEMP/content.json" | sha256sum | cut -d' ' -f1)
+          echo "revision=$revision" >> "$GITHUB_OUTPUT"
+          previous=$(curl -fsS --max-time 15 "https://$PREVIEW_DOMAIN/content-revision.txt?run=$GITHUB_RUN_ID" || true)
+          if [[ "$GITHUB_EVENT_NAME" != schedule || "$previous" != "$revision" ]]; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
+
   deploy:
-    if: github.ref == 'refs/heads/main'
+    needs: changes
+    if: needs.changes.outputs.deploy == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     environment: hostinger-preview
@@ -45,6 +74,7 @@ jobs:
         run: |
           build_dir="$RUNNER_TEMP/hot-rocks-preview"
           bun run build --site "https://$PREVIEW_DOMAIN" --outDir "$build_dir"
+          echo "${{ needs.changes.outputs.revision }}" > "$build_dir/content-revision.txt"
           test -s "$build_dir/index.html"
           test -s "$build_dir/404.html"
           grep -Fq "$PUBLIC_BOOKING_API_URL" "$build_dir/book/index.html"

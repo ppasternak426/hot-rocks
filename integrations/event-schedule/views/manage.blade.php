@@ -33,6 +33,10 @@
         .status { padding: 0.7rem 0.85rem; background: #e3eee6; }
         .errors { padding: 0.7rem 0.85rem; background: #f5e6e2; color: #712b23; }
         .errors ul { margin: 0.3rem 0; padding-left: 1.4rem; }
+        .month { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: .25rem; margin-block: 1rem; text-align:center; }
+        .month a { padding-block: .6rem; background: white; }
+        .month [aria-current] { color:white; background:#205342; }
+        .month span { color:#666; }
         .muted { color: #4b554d; }
     </style>
 </head>
@@ -50,20 +54,49 @@
         </div>
     @endif
     <section aria-labelledby="bookings-date">
-        <h2 id="bookings-date">Calendar</h2>
+        <h2 id="bookings-date">{{ $day->format('F Y') }}</h2>
+        <div class="month" aria-label="Calendar">
+            @foreach (['Mo','Tu','We','Th','Fr','Sa','Su'] as $label)<strong>{{ $label }}</strong>@endforeach
+            @for ($i = 1; $i < $day->startOfMonth()->isoWeekday(); $i++)<span></span>@endfor
+            @for ($i = 1; $i <= $day->daysInMonth; $i++)
+                @php($cell = $day->startOfMonth()->addDays($i - 1))
+                @if ($cell->lt($today) || $cell->gt($today->addYear()))
+                    <span>{{ $i }}</span>
+                @else
+                    <a href="?date={{ $cell->toDateString() }}&amp;template={{ urlencode($selected) }}" @if($cell->isSameDay($day)) aria-current="date" @endif>{{ $i }}</a>
+                @endif
+            @endfor
+        </div>
         <div class="line">
             <form method="get" action="{{ route('hot-rocks.manage') }}" class="actions">
                 <label>Date <input name="date" type="date" value="{{ $day->toDateString() }}" min="{{ $today->toDateString() }}" required></label>
+                <label>Weekend template
+                    <select name="template">
+                        @foreach (array_keys($library['templates']) as $name)
+                            <option @selected($selected === $name)>{{ $name }}</option>
+                        @endforeach
+                    </select>
+                </label>
                 <button>View date</button>
             </form>
             <form method="post" action="{{ route('hot-rocks.manage.update') }}">
                 @csrf
+                <input type="hidden" name="template" value="{{ $selected }}">
                 <input type="hidden" name="date" value="{{ $friday->toDateString() }}">
                 <button class="primary" name="action" value="weekend" @disabled(!$canCreateWeekend || !$template)>
                     Create weekend · {{ $friday->format('j M') }}
                 </button>
             </form>
         </div>
+        @if (!$canCreateWeekend && $friday->gte($today))
+            <form method="post" class="actions" action="{{ route('hot-rocks.manage.update') }}">
+                @csrf
+                <input type="hidden" name="template" value="{{ $selected }}">
+                <input type="hidden" name="date" value="{{ $friday->toDateString() }}">
+                <button name="action" value="close-weekend">Close weekend sales</button>
+                <button name="action" value="open-weekend">Reopen all weekend sales</button>
+            </form>
+        @endif
         @if (!$canCreateWeekend)
             <p class="muted">Choose an empty Friday–Sunday to create a weekend. You can add individual sessions below.</p>
         @endif
@@ -73,11 +106,13 @@
         <section aria-labelledby="day-{{ $date }}">
             <div class="line">
                 <h2 id="day-{{ $date }}">{{ \Carbon\CarbonImmutable::parse($date)->format('l j F') }}</h2>
-                @if (collect($entries)->contains(fn ($entry) => !$entry[0]->dated_closed))
+                @if ($entries)
                     <form method="post" action="{{ route('hot-rocks.manage.update') }}">
                         @csrf
+                <input type="hidden" name="template" value="{{ $selected }}">
                         <input type="hidden" name="date" value="{{ $date }}">
                         <button name="action" value="close-date">Close date to new bookings</button>
+                        <button name="action" value="open-date">Reopen all sales for this date</button>
                     </form>
                 @endif
             </div>
@@ -96,25 +131,62 @@
                                 </div>
                                 <form method="post" action="{{ route('hot-rocks.manage.update') }}">
                                     @csrf
+                <input type="hidden" name="template" value="{{ $selected }}">
                                     <input type="hidden" name="date" value="{{ $date }}">
                                     <input type="hidden" name="event" value="{{ $event->id }}">
-                                    <button name="action" value="visibility" aria-label="{{ $event->dated_closed ? 'Reopen' : ($sold ? 'Close sales for' : 'Remove') }} {{ $event->name }}">
-                                        {{ $event->dated_closed ? 'Reopen' : ($sold ? 'Close sales' : 'Remove from booking') }}
+                                    <button name="action" value="visibility" aria-label="{{ $event->dated_closed ? 'Reopen' : 'Close sales for' }} {{ $event->name }}">
+                                        {{ $event->dated_closed ? 'Reopen' : 'Close sales' }}
                                     </button>
                                 </form>
                             </div>
                             <details>
-                                <summary>Edit price and quantity</summary>
+                                <summary>Manual bookings</summary>
+                                @foreach ($manual->get($event->id, []) as $reservation)
+                                    <form method="post" class="actions" action="{{ route('hot-rocks.manage.update') }}">
+                                        @csrf
+                                        <input type="hidden" name="date" value="{{ $date }}">
+                                        <input type="hidden" name="event" value="{{ $event->id }}">
+                                        <input type="hidden" name="reference" value="{{ $reservation->reference }}">
+                                        <span>{{ $reservation->name }} · {{ $reservation->guests }} guests · £{{ number_format($reservation->amount / 100, 2) }} · {{ $reservation->paid ? 'Paid' : 'Due' }} ({{ $reservation->payment }})</span>
+                                        @unless ($reservation->paid)<button name="action" value="received">Mark paid</button>@endunless
+                                        <button name="action" value="cancel-manual">Cancel without refund</button>
+                                    </form>
+                                @endforeach
+                                @unless ($event->dated_closed)
+                                    <form method="post" action="{{ route('hot-rocks.manage.update') }}">
+                                        @csrf
+                                        <input type="hidden" name="date" value="{{ $date }}">
+                                        <input type="hidden" name="event" value="{{ $event->id }}">
+                                        <input type="hidden" name="reference" value="{{ Illuminate\Support\Str::uuid() }}">
+                                        <div class="fields">
+                                            <label>Name <input name="name" required maxlength="100"></label>
+                                            <label>Email <input type="email" name="email" required maxlength="200"></label>
+                                            <label>Guests <input type="number" min="1" name="guests" required></label>
+                                            <label>Payment <select name="payment"><option value="on-site">Due on site</option><option value="cash">Cash received</option><option value="transfer">Transfer received</option></select></label>
+                                        </div>
+                                        <button name="action" value="manual">Record booking</button>
+                                    </form>
+                                @endunless
+                                <a href="{{ route('sales', ['event_id' => $event->hashedId()]) }}">Online sales</a>
+                            </details>
+                            <details>
+                                <summary>Edit session</summary>
                                 <form method="post" action="{{ route('hot-rocks.manage.update') }}">
                                     @csrf
+                <input type="hidden" name="template" value="{{ $selected }}">
                                     <input type="hidden" name="date" value="{{ $date }}">
                                     <input type="hidden" name="event" value="{{ $event->id }}">
                                     <div class="fields">
+                                        @if (!$sold)
+                                            <label>Start time <input type="time" name="time" required value="{{ $event->getStartDateTime(null, true, BOOKING_TIMEZONE)->format('H:i') }}"></label>
+                                            <label>Minutes <input type="number" name="minutes" required min="15" max="480" value="{{ $event->durationInMinutes() }}"></label>
+                                        @endif
                                         <label>Price (£) <input name="price" type="number" min="0.30" max="10000" step="0.01" value="{{ number_format($ticket->price, 2, '.', '') }}" required></label>
                                         <label>Tickets <input name="quantity" type="number" min="{{ max(1, $sold) }}" max="500" value="{{ $ticket->quantity }}" required></label>
                                     </div>
                                     <div class="actions">
                                         <button name="action" value="edit">Save session</button>
+                                        @if (!$sold && $event->dated_closed)<button name="action" value="remove" formnovalidate>Delete unused session</button>@endif
                                         <a href="{{ route('event.edit', ['subdomain' => SHARED_SCHEDULE, 'hash' => $event->hashedId()]) }}">Open Event Schedule editor</a>
                                         @if ($event->dated_legacy_event_id && $sold > 0)
                                             <a href="{{ route('sales', ['event_id' => \App\Utils\UrlUtils::encodeId($event->dated_legacy_event_id)]) }}">Original sales</a>
@@ -129,9 +201,10 @@
                 <p class="muted">No ticketed sessions on this date.</p>
             @endif
             <details>
-                <summary>Add a session</summary>
+                <summary>Add session or event</summary>
                 <form method="post" action="{{ route('hot-rocks.manage.update') }}">
                     @csrf
+                <input type="hidden" name="template" value="{{ $selected }}">
                     <input type="hidden" name="date" value="{{ $date }}">
                     @include('hot-rocks-bookings::slot-fields', ['slot' => [], 'isTemplate' => false])
                     <button class="primary" name="action" value="create">Publish session</button>
@@ -140,14 +213,53 @@
         </section>
     @endforeach
 
+    <details>
+        <summary>Create discount</summary>
+        <form method="post" action="{{ route('hot-rocks.manage.update') }}">
+            @csrf
+            <input type="hidden" name="date" value="{{ $day->toDateString() }}">
+            <div class="fields">
+                <label>Code <input name="code" required maxlength="50"></label>
+                <label>Type <select name="kind"><option value="percentage">Percentage</option><option value="fixed">GBP off order</option></select></label>
+                <label>Amount <input name="amount" type="number" min="0.01" step="0.01" required></label>
+                <label>Use limit <input name="limit" type="number" min="1"></label>
+                <label>Expiry <input name="expires" type="date"></label>
+            </div>
+            <label>Apply to <select name="scope"><option value="all">All bookings</option><option value="service">Session type</option><option value="entry">One start</option><option value="range">Visit date range</option></select></label>
+            <div class="fields">
+                <label>Session type <select name="service"><option value="">Choose type</option>@foreach ($types as $id => $type)<option value="{{ $id }}">{{ $type['name'] }}</option>@endforeach</select></label>
+                <label>One start <select name="entry"><option value="">Choose start</option>
+                    @foreach ($days as $date => $entries)
+                        @foreach ($entries as [$event])
+                            <option value="{{ $event->id }}">{{ $date }} {{ $event->getStartDateTime(null, true, BOOKING_TIMEZONE)->format('H:i') }} {{ $event->name }}</option>
+                        @endforeach
+                    @endforeach
+                </select></label>
+                <label>From <input type="date" name="from"></label>
+                <label>Through <input type="date" name="until"></label>
+            </div>
+            <button name="action" value="discount">Save discount</button>
+        </form>
+    </details>
     <section aria-labelledby="template-heading">
-        <h2 id="template-heading">Weekend template</h2>
+        <h2 id="template-heading">Weekend templates · {{ $selected }}</h2>
+        <form class="actions" method="post" action="{{ route('hot-rocks.manage.update') }}">
+            @csrf
+                <input type="hidden" name="template" value="{{ $selected }}">
+            <input type="hidden" name="date" value="{{ $day->toDateString() }}">
+            <label>New template name <input name="name" maxlength="60" required></label>
+            <button name="action" value="copy-template">Save a copy</button>
+            @if ($selected !== $library['default'])
+                <button name="action" value="default-template" formnovalidate>Make default</button>
+            @endif
+        </form>
         <p>Changes apply when you create a new weekend.</p>
         @foreach ($template as $index => $slot)
             <details>
                 <summary>{{ [5 => 'Friday', 6 => 'Saturday', 0 => 'Sunday'][$slot['day']] }} {{ $slot['time'] }} · {{ $types[$slot['service']]['name'] ?? $slot['service'] }}</summary>
                 <form method="post" action="{{ route('hot-rocks.manage.update') }}">
                     @csrf
+                <input type="hidden" name="template" value="{{ $selected }}">
                     <input type="hidden" name="date" value="{{ $day->toDateString() }}">
                     <input type="hidden" name="key" value="{{ $index }}">
                     @include('hot-rocks-bookings::slot-fields', ['slot' => $slot, 'isTemplate' => true])
@@ -162,6 +274,7 @@
             <summary>Add to template</summary>
             <form method="post" action="{{ route('hot-rocks.manage.update') }}">
                 @csrf
+                <input type="hidden" name="template" value="{{ $selected }}">
                 <input type="hidden" name="date" value="{{ $day->toDateString() }}">
                 @include('hot-rocks-bookings::slot-fields', ['slot' => [], 'isTemplate' => true])
                 <button name="action" value="template-save">Add template session</button>
@@ -169,5 +282,19 @@
         </details>
     </section>
 </main>
+<script>
+    document.querySelectorAll('select[name="service"]').forEach((select) => {
+        if (!select.form.elements.namedItem('minutes')) return;
+        function fillDefaults() {
+            const option = select.selectedOptions[0];
+            if (!option) return;
+            for (const field of ['price', 'minutes', 'quantity']) {
+                select.form.elements.namedItem(field).value = option.dataset[field];
+            }
+        }
+        select.addEventListener('change', fillDefaults);
+        if (!select.form.elements.namedItem('minutes').value) fillDefaults();
+    });
+</script>
 </body>
 </html>

@@ -14,7 +14,7 @@ function bookingSource(string $service): ?array
         return null;
     }
 
-    if (defined('HOT_ROCKS_FINAL_SCHEDULE') && $service !== FOREST_SERVICE && datedInventoryEnabled()) {
+    if (defined('HOT_ROCKS_FINAL_SCHEDULE') && datedInventoryEnabled()) {
         return datedBookingSource($service);
     }
 

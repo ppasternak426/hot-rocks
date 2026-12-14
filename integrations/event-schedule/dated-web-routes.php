@@ -16,9 +16,18 @@ require_once __DIR__.'/final-inventory.php';
 require_once __DIR__.'/dated-types.php';
 require_once __DIR__.'/dated-inventory.php';
 require_once __DIR__.'/dated-entries.php';
+require_once __DIR__.'/owner-sales.php';
 require_once __DIR__.'/manage-bookings.php';
 require_once __DIR__.'/dated-native-guard.php';
 
+// The preview must not deliver native mail to customers either.
+if (parse_url((string) config('app.url'), PHP_URL_HOST) === PREVIEW_HOST) {
+    config(['mail.default' => 'log']);
+    app('events')->listen(Illuminate\Mail\Events\MessageSending::class, static function ($event) {
+        Illuminate\Support\Facades\Log::info('Preview mail', ['subject' => $event->message->getSubject()]);
+        return false;
+    });
+}
 View::addNamespace('hot-rocks-bookings', __DIR__.'/views');
 Route::middleware(['auth', 'verified'])->group(static function (): void {
     Route::get('/manage-bookings', static fn (Request $request) => showManageBookings($request))

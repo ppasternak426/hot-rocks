@@ -89,6 +89,12 @@ final class HotRocksDatedNativeGuard
                 ]);
             }
 
+            $type = datedTicketTypes()[$updated->dated_service] ?? null;
+            abort_unless($type, 422);
+            validateSlotCapacity($type, (int) $ticket->quantity);
+            if ($changedTime) {
+                checkSessionConflicts(Carbon\CarbonImmutable::instance($start), $updated->durationInMinutes(), $type, $id);
+            }
             return $response;
         });
     }

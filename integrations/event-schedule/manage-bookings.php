@@ -30,7 +30,44 @@ function manageDate(string $key, mixed $value): CarbonImmutable
 
 function manageTemplate(): array
 {
-    return json_decode(DB::table(DATED_SETTINGS)->where('id', 1)->value('template'), true, flags: JSON_THROW_ON_ERROR);
+    $data = json_decode(DB::table(DATED_SETTINGS)->where('id', 1)->value('template'), true, flags: JSON_THROW_ON_ERROR);
+    return isset($data['templates']) ? $data : ['default' => 'Standard Weekend', 'templates' => ['Standard Weekend' => $data]];
+}
+
+function saveTemplates(array $data): void
+{
+    DB::table(DATED_SETTINGS)->where('id', 1)->update(['template' => json_encode($data, JSON_THROW_ON_ERROR)]);
+}
+
+function validateSlotCapacity(array $type, int $tickets): void
+{
+    if (($type['fixedGroup'] && $tickets !== 1)
+        || ($type['id'] === 'rituals' && $tickets > FINAL_GUIDED_CAPACITY)
+        || ($type['resource'] && $tickets * $type['peoplePerTicket'] > $type['capacity'])
+        || (!$type['fixedGroup'] && $tickets * $type['peoplePerTicket'] < $type['minGuests'])) {
+        throw ValidationException::withMessages(['quantity' => 'Check ticket count against the group size and resource capacity.']);
+    }
+}
+
+function checkSessionConflicts(CarbonImmutable $start, int $minutes, array $type, ?int $except = null): void
+{
+    $day = $start->startOfDay();
+    $end = $start->addMinutes($minutes);
+    if ($start->isPast() || $end->gt($day->addDay())) {
+        throw ValidationException::withMessages(['time' => 'Choose a future time ending by midnight.']);
+    }
+    foreach (datedEntriesBetween($day, $day->addDay(), includeClosed: true)->get() as $existing) {
+        if ($existing->id === $except) {
+            continue;
+        }
+        $other = CarbonImmutable::instance($existing->getStartDateTime(null, true, BOOKING_TIMEZONE));
+        $duplicate = $existing->dated_service === $type['id'] && $start->equalTo($other);
+        $exclusive = $type['resource'] && $type['resource'] === $existing->dated_resource
+            && ($type['capacityMode'] === 'exclusive' || $existing->dated_mode === 'exclusive');
+        if ($duplicate || ($exclusive && $other->lt($end) && $start->lt($other->addMinutes($existing->durationInMinutes())))) {
+            throw ValidationException::withMessages(['time' => 'Conflicts with '.$existing->name.' on '.$other->format('j M H:i').'.']);
+        }
+    }
 }
 
 function manageSlot(Request $request): array
@@ -55,16 +92,13 @@ function manageSlot(Request $request): array
 function manageCreateSession(Role $schedule, CarbonImmutable $day, array $slot): void
 {
     $start = $day->setTimeFromTimeString($slot['time']);
-    if ($start->isPast() || $start->addMinutes($slot['minutes'])->gt($day->addDay())) {
-        throw ValidationException::withMessages(['time' => 'A session must start in the future and finish by midnight.']);
+    $type = datedTicketTypes()[$slot['service']] ?? null;
+    if (!$type || $type['paused'] || $start->format('H:i') !== $slot['time']) {
+        throw ValidationException::withMessages(['service' => 'Check the start time and published availability in Sanity.']);
     }
-    $duplicate = datedEntriesBetween($day, $day->addDay(), $slot['service'], includeClosed: true)
-        ->where('events.starts_at', $start->utc()->toDateTimeString())->exists();
-    if ($duplicate) {
-        throw ValidationException::withMessages(['time' => 'This session already exists at that time. Edit or reopen the existing entry.']);
-    }
-
-    datedCreateEntry($schedule, $start, $slot, datedTicketTypes()[$slot['service']]);
+    validateSlotCapacity($type, $slot['quantity']);
+    checkSessionConflicts($start, $slot['minutes'], $type);
+    datedCreateEntry($schedule, $start, $slot, $type);
 }
 
 function manageWeekendHasEntries(CarbonImmutable $friday): bool
@@ -96,11 +130,16 @@ function showManageBookings(Request $request)
         $date = datedEventDay($event)->toDateString();
         $days[$date][] = [$event, datedSold($event, $date)];
     }
+    $library = manageTemplate();
+    $selected = $request->query('template', $library['default']);
+    abort_unless(is_string($selected) && isset($library['templates'][$selected]), 404);
     return response()
         ->view('hot-rocks-bookings::manage', [
             'day' => $day, 'days' => $days, 'friday' => $friday, 'today' => $today,
             'canCreateWeekend' => $friday->gte($today) && !manageWeekendHasEntries($friday),
-            'types' => datedTicketTypes(), 'template' => manageTemplate(),
+            'manual' => DB::table('hot_rocks_manual')->whereIn('event_id', collect($days)->flatten(1)->map(fn ($row) => $row[0]->id))
+                ->where('cancelled', false)->get()->groupBy('event_id'),
+            'types' => datedTicketTypes(), 'library' => $library, 'selected' => $selected, 'template' => $library['templates'][$selected],
         ])
         ->header('Cache-Control', 'private, no-store')->header('X-Robots-Tag', 'noindex, nofollow');
 }
@@ -109,7 +148,7 @@ function updateManageBookings(Request $request)
 {
     abort_unless(canManageDatedBookings($request->user()), 403);
     abort_unless(datedInventoryEnabled(), 503);
-    $action = $request->validate(['action' => ['required', 'in:weekend,create,close-date,edit,visibility,template-save,template-remove']])['action'];
+    $action = $request->validate(['action' => ['required', 'in:manual,received,cancel-manual,remove,discount,weekend,create,close-date,open-date,close-weekend,open-weekend,edit,visibility,template-save,template-remove,copy-template,default-template']])['action'];
     $day = manageDate('date', $request->input('date'));
     // Read Sanity before the lock so a network timeout cannot hold up checkout.
     datedTicketTypes();
@@ -117,11 +156,33 @@ function updateManageBookings(Request $request)
     try {
         $message = DB::transaction(static function () use ($request, $action, $day): string {
             $schedule = lockDatedSchedule();
+            $library = manageTemplate();
+            $selected = $request->input('template', $library['default']);
+            if (!is_string($selected) || !isset($library['templates'][$selected])) {
+                throw ValidationException::withMessages(['template' => 'Select an existing template.']);
+            }
+            $template = $library['templates'][$selected];
+            if ($action === 'copy-template') {
+                $name = $request->validate(['name' => ['required','string','max:60','regex:/^[A-Za-z][A-Za-z0-9 _-]*$/']])['name'];
+                if (isset($library['templates'][$name])) {
+                    throw ValidationException::withMessages(['name' => 'Choose a different template name.']);
+                }
+                $library['templates'][$name] = $template;
+                saveTemplates($library);
+                return 'Template copied.';
+            }
+            if ($action === 'default-template') {
+                $library['default'] = $selected;
+                saveTemplates($library);
+                return 'Default template saved.';
+            }
+            if ($action === 'discount') {
+                return createOwnerDiscount($request);
+            }
             if ($action === 'weekend') {
                 if ($day->dayOfWeek !== CarbonImmutable::FRIDAY || manageWeekendHasEntries($day)) {
                     throw ValidationException::withMessages(['date' => 'Choose an empty weekend starting on a Friday.']);
                 }
-                $template = manageTemplate();
                 if (!$template) {
                     throw ValidationException::withMessages(['date' => 'Add sessions to the weekend template first.']);
                 }
@@ -138,7 +199,6 @@ function updateManageBookings(Request $request)
             }
 
             if ($action === 'template-save' || $action === 'template-remove') {
-                $template = manageTemplate();
                 $key = $request->validate(['key' => ['nullable', 'integer', 'min:0']])['key'] ?? null;
                 if ($key !== null && !array_key_exists($key, $template)) {
                     throw ValidationException::withMessages(['key' => 'The template has changed. Reload the page.']);
@@ -147,6 +207,7 @@ function updateManageBookings(Request $request)
                     unset($template[$key]);
                 } else {
                     $slot = manageSlot($request);
+                    validateSlotCapacity(datedTicketTypes()[$slot['service']], $slot['quantity']);
                     $slot['day'] = (int) $request->validate(['weekday' => ['required', 'in:5,6,0']])['weekday'];
                     $start = $day->setTimeFromTimeString($slot['time']);
                     if ($start->addMinutes($slot['minutes'])->gt($day->addDay())) {
@@ -160,20 +221,48 @@ function updateManageBookings(Request $request)
                     }
                     $template[$key ?? count($template)] = $slot;
                 }
-                DB::table(DATED_SETTINGS)->where('id', 1)->update([
-                    'template' => json_encode(array_values($template), JSON_THROW_ON_ERROR),
-                ]);
+                $library['templates'][$selected] = array_values($template);
+                saveTemplates($library);
                 return 'Weekend template saved.';
             }
 
             $events = datedEntriesBetween($day, $day->addDay(), includeClosed: true);
-            if ($action === 'close-date') {
-                DB::table(DATED_SESSIONS)->whereIn('event_id', $events->get()->modelKeys())->update(['closed' => true]);
-                return 'Date closed to new bookings.';
+            if (in_array($action, ['close-date', 'open-date', 'close-weekend', 'open-weekend'], true)) {
+                if (str_ends_with($action, 'weekend')) {
+                    abort_unless($day->dayOfWeek === 5, 422);
+                    $events = datedEntriesBetween($day, $day->addDays(3), includeClosed: true);
+                }
+                $closed = str_starts_with($action, 'close');
+                DB::table(DATED_SESSIONS)->whereIn('event_id', $events->get()->modelKeys())->update(['closed' => $closed]);
+                return $closed ? 'Sales closed.' : 'Sales reopened.';
             }
 
             $id = $request->validate(['event' => ['required', 'integer']])['event'];
             $event = $events->where('events.id', $id)->firstOrFail();
+            if ($action === 'manual') {
+                return addOwnerBooking($request, $event, $day);
+            }
+            if (in_array($action, ['received','cancel-manual'], true)) {
+                $reference = $request->validate(['reference' => ['required','string']])['reference'];
+                $reservation = DB::table('hot_rocks_manual')->where('reference', $reference)
+                    ->where('event_id', $id)->where('cancelled', false);
+                abort_unless($reservation->exists(), 404);
+                $reservation->update([$action === 'received' ? 'paid' : 'cancelled' => true]);
+                return $action === 'received' ? 'Payment recorded.' : 'Booking cancelled. No refund was issued.';
+            }
+            if ($action === 'remove') {
+                if (datedSold($event, $day->toDateString()) || $event->dated_legacy_event_id
+                    || DB::table('sales')->where('event_id', $id)->exists()
+                    || DB::table('hot_rocks_manual')->where('event_id', $id)->exists()) {
+                    throw ValidationException::withMessages(['event' => 'Booking history exists. Close sales instead.']);
+                }
+                DB::table(DATED_SESSIONS)->where('event_id', $id)->delete();
+                $event->external_id = null;
+                $event->is_draft = true;
+                $event->save();
+                $event->delete();
+                return 'Session removed.';
+            }
             if ($action === 'visibility') {
                 DB::table(DATED_SESSIONS)->where('event_id', $event->id)->update(['closed' => !$event->dated_closed]);
                 return $event->dated_closed ? 'Session reopened.' : 'Session closed to new bookings.';
@@ -186,6 +275,20 @@ function updateManageBookings(Request $request)
             $sold = datedSold($event, $day->toDateString());
             if ((int) $values['quantity'] < $sold) {
                 throw ValidationException::withMessages(['quantity' => 'Enter at least '.$sold.' tickets to cover existing bookings and holds.']);
+            }
+            $type = datedTicketTypes()[$event->dated_service] ?? null;
+            abort_unless($type, 422);
+            validateSlotCapacity($type, (int) $values['quantity']);
+            if ($request->has('time')) {
+                if ($sold) {
+                    throw ValidationException::withMessages(['time' => 'Existing bookings prevent a time change.']);
+                }
+                $timing = $request->validate(['time' => ['required','date_format:H:i'], 'minutes' => ['required','integer','between:15,480']]);
+                $start = $day->setTimeFromTimeString($timing['time']);
+                checkSessionConflicts($start, (int) $timing['minutes'], $type, $event->id);
+                $event->starts_at = $start->utc()->toDateTimeString();
+                $event->duration = (int) $timing['minutes'] / 60;
+                $event->save();
             }
             $ticket = $event->tickets()->sole();
             $ticket->price = $values['price'];
@@ -200,5 +303,5 @@ function updateManageBookings(Request $request)
         Illuminate\Support\Facades\Facade::clearResolvedInstance('request');
     }
 
-    return redirect()->route('hot-rocks.manage', ['date' => $day->toDateString()])->with('hot-rocks-status', $message);
+    return redirect()->route('hot-rocks.manage', ['date' => $day->toDateString(), 'template' => $request->input('template')])->with('hot-rocks-status', $message);
 }

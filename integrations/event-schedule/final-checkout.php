@@ -63,7 +63,10 @@ function reserveFinalCheckout(array $booking, int $guests, string $slot, string 
         $date = $sale->event_date;
         $start = $event->getStartDateTime($date, true, BOOKING_TIMEZONE);
         $created = time();
-        $end = min(finalBookingDeadline($start->getTimestamp(), $forest), $created + CHECKOUT_WINDOW_MINUTES * 60);
+        $deadline = isset($booking['notice'])
+            ? $start->getTimestamp() - $booking['notice'] * 60
+            : finalBookingDeadline($start->getTimestamp(), $forest);
+        $end = min($deadline, $created + 15 * 60);
         if ($end <= $created) {
             throw new FinalCheckoutClosed();
         }

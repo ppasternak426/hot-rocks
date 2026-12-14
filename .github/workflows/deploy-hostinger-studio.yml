@@ -2,6 +2,9 @@ name: Deploy Sanity Studio to Hostinger
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["studio/**", ".github/workflows/deploy-hostinger-studio.yml"]
 
 permissions:
   contents: read

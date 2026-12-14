@@ -17,6 +17,9 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
+if ($argc !== 2 || !in_array($argv[1], ['--empty', '--recurring'], true)) {
+    throw new InvalidArgumentException('Specify --empty or --recurring explicitly.');
+}
 define('HOT_ROCKS_FINAL_SCHEDULE', true);
 require __DIR__.'/application.php';
 require __DIR__.'/final-inventory.php';
@@ -75,9 +78,16 @@ if (!Schema::hasTable('hot_rocks_checkouts')) {
     });
 }
 
-DB::transaction(static function (): void {
+$empty = ($argv[1] ?? '') === '--empty';
+DB::transaction(static function () use ($empty): void {
     $owner = User::query()->where('is_admin', true)->sole();
+    if ($empty && (!$owner->email_verified_at || !app('router')->has('hot-rocks.manage'))) {
+        throw new RuntimeException('Verify the owner account and register Manage bookings first.');
+    }
     $shared = finalSchedule(SHARED_SCHEDULE, 'Hot Rocks Sauna', $owner);
+    if ($empty) {
+        return;
+    }
     $forest = finalSchedule(FOREST_SCHEDULE, 'Hot Rocks Forest View', $owner);
     $firstDay = CarbonImmutable::parse(FINAL_OPENING_DATE, BOOKING_TIMEZONE);
     foreach (finalSeries() as $slug => $series) {
@@ -142,4 +152,4 @@ DB::transaction(static function (): void {
     ]);
 });
 
-echo count(finalSeries())." recurring series and one appointment type ready\n";
+echo $empty ? "Owner calendar ready.\n" : count(finalSeries())." recurring series and one appointment type ready\n";

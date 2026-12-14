@@ -61,7 +61,10 @@ function finalSeries(): array
 
 function finalTicketsPerOrder(array|string $booking, int $guests): int
 {
-    return intdiv($guests, is_array($booking) ? $booking['min'] : FINAL_OFFERS[$booking][3]);
+    if (is_array($booking) && !empty($booking['fixedGroup'])) {
+        return 1;
+    }
+    return intdiv($guests, is_array($booking) ? ($booking['peoplePerTicket'] ?? $booking['min']) : FINAL_OFFERS[$booking][3]);
 }
 
 function finalInventoryPerOccurrence(string $service): int

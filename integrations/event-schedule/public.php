@@ -77,7 +77,9 @@ function occurrence(Event $event, CarbonImmutable $day, array $booking, int $not
         return null;
     }
 
-    if (($booking['dated'] ?? false) && (int) $event->dated_people !== $booking['peoplePerTicket']) {
+    if (($booking['dated'] ?? false) && ((int) $event->dated_people !== $booking['peoplePerTicket']
+        || (bool) $event->dated_fixed !== $booking['fixedGroup']
+        || $event->dated_mode !== $booking['capacityMode'] || $event->dated_resource !== $booking['resource'])) {
         return null;
     }
     if ((!$booking['legacy'] && $event->tickets->count() !== 1) || $ticket->is_pass || (float) $ticket->price <= 0 || $event->ticket_currency_code !== 'GBP'
@@ -94,6 +96,7 @@ function occurrence(Event $event, CarbonImmutable $day, array $booking, int $not
     return [
         'id' => UrlUtils::encodeId($event->id).':'.$date,
         'date' => $date,
+        'minutes' => $event->durationInMinutes(),
         'time' => $start->copy()->setTimezone(BOOKING_TIMEZONE)->format('H:i'),
         // The native ticket picker caps availableQuantity() per order.
         'remaining' => defined('HOT_ROCKS_FINAL_SCHEDULE')
@@ -106,7 +109,7 @@ function availability(array $booking, int $guests, bool $includeSoldOut = false)
 {
     $final = defined('HOT_ROCKS_FINAL_SCHEDULE');
     $today = CarbonImmutable::today(BOOKING_TIMEZONE);
-    $horizon = $today->addDays(BOOKING_HORIZON);
+    $horizon = $today->addDays(defined('HOT_ROCKS_FINAL_SCHEDULE') && datedInventoryEnabled() ? datedCatalog()['days'] : BOOKING_HORIZON);
     if ($booking['kind'] === 'appointment') {
         $slots = [];
         $earliest = CarbonImmutable::now(BOOKING_TIMEZONE)->addMinutes(CHECKOUT_WINDOW_MINUTES);
@@ -149,7 +152,7 @@ function availability(array $booking, int $guests, bool $includeSoldOut = false)
             if ($final && $day->toDateString() < FINAL_OPENING_DATE) {
                 continue;
             }
-            $slot = occurrence($event, $day, $booking, $final ? FINAL_TICKET_NOTICE_MINUTES : CHECKOUT_WINDOW_MINUTES);
+            $slot = occurrence($event, $day, $booking, $booking['notice'] ?? ($final ? FINAL_TICKET_NOTICE_MINUTES : CHECKOUT_WINDOW_MINUTES));
             if ($slot && $final) {
                 $shares = $dated ? $event->dated_shared : $booking['service'] !== 'rituals';
                 $occupancy = $shares ? ($occupancyByDate[$slot['date']] ??= $dated
@@ -159,7 +162,9 @@ function availability(array $booking, int $guests, bool $includeSoldOut = false)
                     : finalSlotRemaining($event, $booking, $day, $slot['remaining'], $occupancy);
             }
             $max = $booking['max'];
-            if ($dated && $slot && (int) $event->tickets->first()->max_per_order > 0) {
+            if ($slot && !empty($booking['fixedGroup'])) {
+                $slot['remaining'] = $slot['remaining'] > 0 ? $max : 0;
+            } elseif ($dated && $slot && (int) $event->tickets->first()->max_per_order > 0) {
                 $max = min($max, (int) $event->dated_people * (int) $event->tickets->first()->max_per_order);
             }
             if ($slot && (($slot['remaining'] >= $guests && $max >= $guests) || $includeSoldOut)) {
@@ -188,14 +193,14 @@ function findBookableTicketEvent(array $booking, int $guests, string $slot, int 
     $day = CarbonImmutable::parse($date, BOOKING_TIMEZONE);
     $today = CarbonImmutable::today(BOOKING_TIMEZONE);
     $final = defined('HOT_ROCKS_FINAL_SCHEDULE');
-    if ($day->toDateString() !== $date || $day->lt($today) || $day->gte($today->addDays(BOOKING_HORIZON))
+    if ($day->toDateString() !== $date || $day->lt($today) || $day->gte($today->addDays(defined('HOT_ROCKS_FINAL_SCHEDULE') && datedInventoryEnabled() ? datedCatalog()['days'] : BOOKING_HORIZON))
         || ($final && $date < FINAL_OPENING_DATE)) {
         return null;
     }
     $dated = $booking['dated'] ?? false;
     $events = $dated ? datedEntriesBetween($day, $day->addDay(), $booking['service'])->get() : findSeries($booking);
     $event = collect($events)->first(static fn (Event $event) => UrlUtils::encodeId($event->id) === $eventId);
-    $current = $event ? occurrence($event, $day, $booking, $noticeMinutes) : null;
+    $current = $event ? occurrence($event, $day, $booking, $booking['notice'] ?? $noticeMinutes) : null;
     if (!$current) {
         return null;
     }
@@ -211,7 +216,7 @@ function findBookableTicketEvent(array $booking, int $guests, string $slot, int 
         $current['remaining'] = finalSlotRemaining($event, $booking, $day, $current['remaining'], $occupancy);
     }
 
-    return $current['remaining'] >= $guests ? $event : null;
+    return $current['remaining'] >= (!empty($booking['fixedGroup']) ? 1 : $guests) ? $event : null;
 }
 
 function reserve(array $booking, int $guests, string $slot, string $name, string $email, string $attempt, int $noticeMinutes = 0): array
@@ -326,9 +331,9 @@ try {
             sendJson(['mode' => 'legacy']);
         }
         $today = CarbonImmutable::today(BOOKING_TIMEZONE);
-        $active = datedEntriesBetween($today, $today->addDays(BOOKING_HORIZON))->distinct()->pluck('hr.service');
+        $active = datedEntriesBetween($today, $today->addDays(defined('HOT_ROCKS_FINAL_SCHEDULE') && datedInventoryEnabled() ? datedCatalog()['days'] : BOOKING_HORIZON))->reorder()->distinct()->pluck('hr.service');
         $services = [];
-        foreach ($active as $id) {
+        foreach (array_intersect(array_keys(datedTicketTypes()), $active->all()) as $id) {
             $type = datedTicketTypes()[$id] ?? null;
             $booking = $type ? datedBookingSource($id) : null;
             if (!$booking) {
@@ -341,7 +346,7 @@ try {
             $services[] = [
                 'id' => $id, 'name' => $type['name'], 'group' => $type['group'], 'minutes' => $type['minutes'],
                 'bookingMode' => 'tickets', 'minGuests' => $booking['min'], 'maxGuests' => $booking['max'],
-                'peoplePerTicket' => $booking['peoplePerTicket'], 'note' => (string) ($type['note'] ?? ''),
+                'fixedGroup' => $booking['fixedGroup'], 'peoplePerTicket' => $booking['peoplePerTicket'], 'note' => (string) ($type['note'] ?? ''),
                 'soldOut' => !array_filter($slots, static fn (array $slot) => $slot['maxGuests'] >= $booking['min']),
             ];
         }

@@ -25,7 +25,7 @@ if (parse_url((string) config('app.url'), PHP_URL_HOST) !== PREVIEW_HOST) {
     throw new RuntimeException('Unexpected Event Schedule installation');
 }
 $mode = $argv[1] ?? '--plan';
-if (!in_array($mode, ['--plan', '--apply', '--sanity-seed'], true)) {
+if (!in_array($mode, ['--plan', '--apply', '--sanity-seed', '--empty'], true)) {
     throw new InvalidArgumentException('Use --plan, --apply or --sanity-seed');
 }
 
@@ -56,7 +56,50 @@ if (datedInventoryEnabled()) {
     echo "Dated inventory is already enabled.\n";
     exit;
 }
-if ($mode === '--apply') {
+if (in_array($mode, ['--empty', '--apply'], true)) {
+    if (!Schema::hasTable('hot_rocks_preview_mail')) {
+        Schema::create('hot_rocks_preview_mail', static function (Blueprint $table): void {
+            $table->string('fingerprint', 64)->primary();
+            $table->string('reference', 60)->index();
+            $table->string('kind', 24);
+            $table->string('recipient');
+            $table->text('message');
+            $table->timestamp('created_at');
+        });
+    }
+    if (!Schema::hasTable('hot_rocks_manual')) {
+        Schema::create('hot_rocks_manual', static function (Blueprint $table): void {
+            $table->string('reference', 50)->primary();
+            $table->unsignedBigInteger('event_id')->index();
+            $table->string('name');
+            $table->string('email');
+            $table->unsignedInteger('guests');
+            $table->unsignedInteger('quantity');
+            $table->unsignedInteger('amount');
+            $table->string('payment', 16);
+            $table->boolean('paid');
+            $table->boolean('cancelled');
+        });
+    }
+    if (!Schema::hasTable('hot_rocks_codes')) {
+        Schema::create('hot_rocks_codes', static function (Blueprint $table): void {
+            $table->string('code', 50)->primary();
+            $table->string('kind', 16);
+            $table->decimal('amount', 10, 2);
+            $table->unsignedInteger('max_uses')->nullable();
+            $table->date('expires')->nullable();
+            $table->date('starts_on')->nullable();
+            $table->date('ends_on')->nullable();
+            $table->string('service', 160)->nullable();
+            $table->unsignedBigInteger('event_id')->nullable();
+        });
+    }
+    if (!Schema::hasTable('hot_rocks_redemptions')) {
+        Schema::create('hot_rocks_redemptions', static function (Blueprint $table): void {
+            $table->unsignedBigInteger('sale_id')->primary();
+            $table->string('code', 50)->index();
+        });
+    }
     if (!Schema::hasTable(DATED_SETTINGS)) {
         Schema::create(DATED_SETTINGS, static function (Blueprint $table): void {
             $table->unsignedTinyInteger('id')->primary();
@@ -69,10 +112,13 @@ if ($mode === '--apply') {
             $table->unsignedBigInteger('event_id')->primary();
             $table->string('service', 160)->index();
             $table->boolean('closed');
+            $table->string('resource')->nullable();
+            $table->string('capacity_mode', 16);
+            $table->boolean('fixed_group');
             $table->unsignedBigInteger('legacy_event_id')->nullable()->index();
             $table->unsignedBigInteger('legacy_ticket_id')->nullable();
             $table->date('legacy_date')->nullable();
-            $table->unsignedTinyInteger('people_per_ticket');
+            $table->unsignedSmallInteger('people_per_ticket');
             $table->boolean('shares_capacity');
             $table->unique(['legacy_event_id', 'legacy_date']);
         });
@@ -80,6 +126,27 @@ if ($mode === '--apply') {
 }
 
 $types = datedTicketTypes();
+if ($mode === '--empty') {
+    if (!app('router')->has('hot-rocks.manage')) {
+        throw new RuntimeException('Register the owner route first.');
+    }
+    $template = defaultWeekendTemplate();
+    foreach ($template as $slot) {
+        if (!isset($types[$slot['service']])) {
+            throw new RuntimeException('Missing online offer: '.$slot['service']);
+        }
+    }
+    DB::transaction(static function () use ($template) {
+        $schedule = lockDatedSchedule();
+        if (Event::query()->where('creator_role_id', $schedule->id)->exists() || DB::table(DATED_SESSIONS)->exists()) {
+            throw new RuntimeException('The schedule must be empty.');
+        }
+        DB::table(DATED_SETTINGS)->insert(['id' => 1, 'enabled' => true,
+            'template' => json_encode(['default' => 'Standard Weekend', 'templates' => ['Standard Weekend' => $template]], JSON_THROW_ON_ERROR)]);
+    });
+    echo "Empty calendar ready. Standard Weekend contains ".count($template)." entries.\n";
+    exit;
+}
 $today = CarbonImmutable::today(BOOKING_TIMEZONE);
 $firstDay = $today->max(CarbonImmutable::parse(FINAL_OPENING_DATE, BOOKING_TIMEZONE));
 $horizon = $today->addDays(BOOKING_HORIZON);

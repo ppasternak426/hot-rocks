@@ -1,3 +1,4 @@
+import {bookingFields} from './booking'
 import {defineField, defineType} from 'sanity'
 
 export const eventType = defineType({
@@ -5,6 +6,7 @@ export const eventType = defineType({
   title: 'Event',
   type: 'document',
   fields: [
+    ...bookingFields(true),
     defineField({
       name: 'title',
       type: 'string',

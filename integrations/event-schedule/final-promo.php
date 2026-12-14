@@ -62,6 +62,10 @@ function finalPromoQuote(Event $event, array|string $booking, int $guests, strin
     $line = new SaleTicket(['ticket_id' => $ticket->id, 'quantity' => $quantity]);
     $line->setRelation('ticket', $ticket->setRelation('event', $event));
     $subtotal = (int) round($ticket->lineSubtotalAfterVolumeDiscount($quantity) * 100);
+    $ownerPrice = ownerDiscount($event, $code, $subtotal);
+    if ($ownerPrice) {
+        return $ownerPrice;
+    }
     $discount = finalPromoDiscount(finalPromoCode($event, $code), $event, [$line]);
 
     return finalDiscountedTotal($subtotal, $discount);
@@ -72,6 +76,10 @@ function applyFinalPromo(Sale $sale, string $code, int $subtotal): array
     $event = $sale->event;
     if (function_exists('datedInventoryEnabled') && datedInventoryEnabled()) {
         $event->dated_legacy_event_id = DB::table(DATED_SESSIONS)->where('event_id', $event->id)->value('legacy_event_id');
+    }
+    $ownerPrice = ownerDiscount($event, $code, $subtotal, $sale);
+    if ($ownerPrice) {
+        return $ownerPrice;
     }
     $promo = finalPromoCode($event, $code, reserve: true);
     $sale->loadMissing('saleTickets.ticket');
@@ -85,5 +93,36 @@ function applyFinalPromo(Sale $sale, string $code, int $subtotal): array
     $sale->discount_amount = $price['discount'] / 100;
     $sale->payment_amount = $price['amount'] / 100;
 
+    return $price;
+}
+
+// One redemption per sale, with the schedule lock serialising concurrent checkouts.
+function ownerDiscount(Event $event, string $code, int $subtotal, ?Sale $sale = null): ?array
+{
+    if (!datedInventoryEnabled()) {
+        return null;
+    }
+    $rule = DB::table('hot_rocks_codes')->where('code', strtoupper($code))->first();
+    if (!$rule) {
+        return null;
+    }
+    $entry = DB::table(DATED_SESSIONS)->where('event_id', $event->id)->first();
+    $date = datedEventDay($event)->toDateString();
+    $used = DB::table('hot_rocks_redemptions')->join('sales', 'sales.id', '=', 'hot_rocks_redemptions.sale_id')
+        ->where('code', $rule->code)->whereIn('sales.status', ['paid', 'unpaid'])->count();
+    if (!$entry || ($rule->event_id && (int) $rule->event_id !== (int) $event->id)
+        || ($rule->service && $rule->service !== $entry->service)
+        || ($rule->starts_on && $date < $rule->starts_on) || ($rule->ends_on && $date > $rule->ends_on)
+        || ($rule->expires && $rule->expires < now(BOOKING_TIMEZONE)->toDateString())
+        || ($rule->max_uses && $used >= $rule->max_uses)) {
+        throw new FinalPromoUnavailable('This code is unavailable for the selected time.');
+    }
+    $discount = $rule->kind === 'percentage' ? $subtotal * $rule->amount / 100 : $rule->amount * 100;
+    $price = finalDiscountedTotal($subtotal, (int) round($discount));
+    if ($sale) {
+        DB::table('hot_rocks_redemptions')->insert(['sale_id' => $sale->id, 'code' => $rule->code]);
+        $sale->discount_amount = $price['discount'] / 100;
+        $sale->payment_amount = $price['amount'] / 100;
+    }
     return $price;
 }

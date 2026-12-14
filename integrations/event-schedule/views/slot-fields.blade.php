@@ -2,7 +2,7 @@
     <label>Session type
         <select name="service" required>
             @foreach ($types as $id => $type)
-                <option value="{{ $id }}" @selected(($slot['service'] ?? null) === $id)>{{ $type['name'] }}</option>
+                <option value="{{ $id }}" data-price="{{ $type['price'] }}" data-minutes="{{ $type['minutes'] }}" data-quantity="{{ $type['quantity'] }}" @selected(($slot['service'] ?? null) === $id)>{{ $type['name'] }}</option>
             @endforeach
         </select>
     </label>

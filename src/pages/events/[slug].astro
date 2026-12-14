@@ -24,9 +24,24 @@ const { event } = Astro.props;
       <a class="text-link text-link-back" href={sitePath("/events/")}>
         Back to events
       </a>
-      <a class="text-link" href={sitePath("/visit/#contact")}>
-        Ask about this event
-      </a>
+      {event.salesMode === "online" && (
+        <div
+          data-event-starts
+          data-api={import.meta.env.PUBLIC_BOOKING_API_URL}
+          data-slug={event.slug}
+        >
+          <p role="status">Checking available times…</p>
+          <ul></ul>
+          <a class="button" href={sitePath(`/book/?session=${event.slug}`)}>
+            Book now
+          </a>
+        </div>
+      )}
+      {event.salesMode === "request" && (
+        <a class="text-link" href={sitePath("/visit/#contact")}>
+          Ask about this event
+        </a>
+      )}
     </div>
   </PageIntro>
   {event.image && (
@@ -68,3 +83,63 @@ const { event } = Astro.props;
     block-size: auto;
   }
 </style>
+
+<script>
+  async function showStarts(root: HTMLElement) {
+    const status = root.querySelector("p")!;
+    const book = root.querySelector("a")!;
+    const list = root.querySelector("ul")!;
+    try {
+      const url = new URL(root.dataset.api ?? "");
+      const read = async () => {
+        const response = await fetch(url, {
+          cache: "no-store",
+          signal: AbortSignal.timeout(15000),
+        });
+        if (!response.ok) throw Error();
+        return response.json();
+      };
+      url.searchParams.set("action", "catalog");
+      const catalog = await read();
+      const service = catalog.services.find(
+        (item: { id: string }) => item.id === root.dataset.slug,
+      );
+      if (!service || service.soldOut) {
+        status.textContent = service ? "Sold out." : "No dates available yet.";
+        book.hidden = true;
+        return;
+      }
+      url.search = new URLSearchParams({
+        service: service.id,
+        guests: String(service.minGuests),
+      }).toString();
+      const times = await read();
+      const formatter = new Intl.DateTimeFormat("en-GB", {
+        dateStyle: "full",
+        timeZone: "UTC",
+      });
+      for (const slot of times) {
+        const item = document.createElement("li");
+        const link = document.createElement("a");
+        const target = new URL(book.href);
+        target.searchParams.set("slot", slot.id);
+        link.href = target.href;
+        link.textContent =
+          formatter.format(new Date(slot.date + "T12:00Z")) +
+          " at " +
+          slot.time +
+          " UK time";
+        item.append(link);
+        list.append(item);
+      }
+      status.textContent = times.length
+        ? "Available times"
+        : "No dates available yet.";
+      book.hidden = !times.length;
+    } catch {
+      status.textContent = "Check the booking page for available times.";
+    }
+  }
+  const starts = document.querySelector<HTMLElement>("[data-event-starts]");
+  if (starts) void showStarts(starts);
+</script>

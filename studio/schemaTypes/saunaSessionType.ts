@@ -1,3 +1,4 @@
+import {bookingFields} from './booking'
 import {defineArrayMember, defineField, defineType} from 'sanity'
 
 const sourceSlug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
@@ -7,6 +8,7 @@ export const saunaSessionType = defineType({
   title: 'Sauna session',
   type: 'document',
   fields: [
+    ...bookingFields(false),
     defineField({name: 'title', type: 'string', validation: (rule) => rule.required()}),
     defineField({
       name: 'slug',
@@ -54,6 +56,7 @@ export const saunaSessionType = defineType({
     }),
     defineField({
       name: 'bookingSource',
+      hidden: ({document}) => !!document?.salesMode,
       title: 'Booking source',
       description: 'Link this session to inventory in Event Schedule.',
       type: 'object',
@@ -116,9 +119,9 @@ export const saunaSessionType = defineType({
     }),
     defineField({
       name: 'bookingDemo',
+      hidden: ({document}) => !!document?.salesMode,
       title: 'Booking details',
-      description:
-        'Set the category and guest limits. Manage prices in Event Schedule.',
+      description: 'Set the category and guest limits. Manage prices in Event Schedule.',
       type: 'object',
       fields: [
         defineField({
@@ -158,6 +161,7 @@ export const saunaSessionType = defineType({
     }),
     defineField({
       name: 'bookingUrl',
+      hidden: ({document}) => !!document?.salesMode,
       title: 'Direct booking URL',
       description:
         'Use a live booking form configured for this session. Leave blank to use the general booking form.',

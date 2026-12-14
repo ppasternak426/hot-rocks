@@ -36,6 +36,7 @@ function datedEntries(?string $service = null, bool $includeClosed = false)
         ->join(DATED_SESSIONS.' as hr', 'hr.event_id', '=', 'events.id')
         ->select('events.*', 'hr.service as dated_service', 'hr.closed as dated_closed',
             'hr.legacy_event_id as dated_legacy_event_id', 'hr.legacy_ticket_id as dated_legacy_ticket_id',
+            'hr.resource as dated_resource', 'hr.capacity_mode as dated_mode', 'hr.fixed_group as dated_fixed',
             'hr.people_per_ticket as dated_people', 'hr.shares_capacity as dated_shared')
         ->with(['tickets', 'addons', 'roles', 'creatorRole']);
     if (!$includeClosed) {
@@ -72,9 +73,14 @@ function datedLegacySold(Event $event, string $date): int
     return Ticket::query()->findOrFail($event->dated_legacy_ticket_id)->soldCountFor($date);
 }
 
+function manualTickets(Event $event): int
+{
+    return (int) DB::table('hot_rocks_manual')->where('event_id', $event->id)->where('cancelled', false)->sum('quantity');
+}
+
 function datedSold(Event $event, string $date): int
 {
-    return $event->tickets->sole()->soldCountFor($date) + datedLegacySold($event, $date);
+    return $event->tickets->sole()->soldCountFor($date) + datedLegacySold($event, $date) + manualTickets($event);
 }
 
 function datedSharedOccupancy(CarbonImmutable $day): array
@@ -91,14 +97,17 @@ function datedSharedOccupancy(CarbonImmutable $day): array
     $legacy = Ticket::query()->whereIn('id', $events->pluck('dated_legacy_ticket_id')->filter()->unique())->get()->keyBy('id');
     foreach ($events as $event) {
         $original = $event->dated_legacy_ticket_id ? $legacy[$event->dated_legacy_ticket_id] : null;
-        $tickets = $event->tickets->sole()->soldCountFor($date) + ($original?->soldCountFor($date) ?? 0);
+        $tickets = $event->tickets->sole()->soldCountFor($date) + ($original?->soldCountFor($date) ?? 0) + manualTickets($event);
         $people = $tickets * (int) $event->dated_people;
         if ($people < 1) {
             continue;
         }
         $start = $event->getStartDateTime(null, true, BOOKING_TIMEZONE);
-        foreach (finalOccupiedHours($start, $event->durationInMinutes()) as $hour) {
-            $occupancy[$hour] = ($occupancy[$hour] ?? 0) + $people;
+        $from = $start->getTimestamp();
+        $until = $from + $event->durationInMinutes() * 60;
+        $resource = $event->dated_resource;
+        foreach ([$from => $people, $until => -$people] as $at => $delta) {
+            $occupancy[$resource][$at] = ($occupancy[$resource][$at] ?? 0) + $delta;
         }
     }
 
@@ -112,10 +121,29 @@ function datedSlotRemaining(Event $event, CarbonImmutable $day, ?int $nativeRema
     $remaining = min($nativeRemaining ?? PHP_INT_MAX, (int) $ticket->quantity - datedSold($event, $day->toDateString())) * $people;
     if ($event->dated_shared) {
         $start = $event->getStartDateTime(null, true, BOOKING_TIMEZONE);
-        foreach (finalOccupiedHours($start, $event->durationInMinutes()) as $hour) {
-            $remaining = min($remaining, FINAL_SAUNA_CAPACITY - ($occupancy[$hour] ?? 0));
-        }
+        $type = datedTicketTypes()[$event->dated_service];
+        $peak = peakBookedPlaces($occupancy[$event->dated_resource] ?? [], $start->getTimestamp(), $event->durationInMinutes());
+        $remaining = min($remaining, $type['capacity'] - $peak);
     }
 
     return max(0, intdiv(max(0, $remaining), $people) * $people);
+}
+
+// Aggregate simultaneous arrivals and departures before measuring the peak.
+function peakBookedPlaces(array $changes, int $start, int $minutes): int
+{
+    $end = $start + $minutes * 60;
+    $changes[$start] ??= 0;
+    ksort($changes, SORT_NUMERIC);
+    $active = $peak = 0;
+    foreach ($changes as $at => $delta) {
+        if ($at >= $end) {
+            break;
+        }
+        $active += $delta;
+        if ($at >= $start) {
+            $peak = max($peak, $active);
+        }
+    }
+    return $peak;
 }

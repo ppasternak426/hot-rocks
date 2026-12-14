@@ -4,7 +4,7 @@ import { onRequestSessionId } from "./session-comparison";
 
 const bookingDemoSchema = z
   .object({
-    group: z.enum(["shared", "guided", "private"]),
+    group: z.enum(["shared", "guided", "private", "events"]),
     minutes: z.number().int().positive(),
     minGuests: z.number().int().positive(),
     maxGuests: z.number().int().positive(),
@@ -19,6 +19,7 @@ export type DemoService = z.infer<typeof bookingDemoSchema> & {
   name: string;
   bookingMode: "tickets" | "appointment";
   peoplePerTicket?: number;
+  fixedGroup?: boolean;
   soldOut?: boolean;
 };
 
@@ -54,8 +55,8 @@ const catalogQuery = `{
     description,
     availabilityNotice,
     "bookingPaused": coalesce(bookingPaused, slug.current == "whisking-it-up"),
-    bookingDemo { group, minutes, minGuests, maxGuests, "note": coalesce(note, "") },
-    "bookingMode": select(bookingSource.kind in ["tickets", "appointment", "request"] => bookingSource.kind, null),
+    "bookingDemo": select(salesMode == "online" => offer, bookingDemo) { group, minutes, minGuests, maxGuests, "note": coalesce(note, "") },
+    "bookingMode": select(salesMode == "online" => "tickets", salesMode == "request" => "request", bookingSource.kind in ["tickets", "appointment", "request"] => bookingSource.kind, null),
     image {
       alt,
       "url": asset->url,

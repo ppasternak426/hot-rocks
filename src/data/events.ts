@@ -6,6 +6,7 @@ const eventSchema = z.object({
   title: z.string().trim().min(1),
   shortDescription: z.string().trim().nullish(),
   description: z.string().trim().min(1),
+  salesMode: z.enum(["information", "request", "online"]),
   startsAt: z.iso.datetime({ offset: true }),
   image: z
     .object({
@@ -24,6 +25,7 @@ const eventProjection = `{
   title,
   shortDescription,
   description,
+  "salesMode": coalesce(salesMode, "request"),
   startsAt,
   "image": select(defined(image.asset) => image {
     alt,

@@ -10,10 +10,27 @@ export default defineConfig({
   projectId: 'mdwbejwr',
   dataset: 'production',
 
-  plugins: [structureTool(), visionTool()],
+  plugins: [
+    structureTool({
+      structure: (S) => {
+        const root = S.defaults()
+        return root.items(
+          (root.getItems() ?? []).filter(
+            (item) => !('getId' in item) || item.getId() !== 'ticketedSessionType',
+          ),
+        )
+      },
+    }),
+    visionTool(),
+  ],
 
   document: {
     singletons: [
+      defineSingleton({
+        documentId: 'bookingSettings',
+        schemaType: 'bookingSettings',
+        title: 'Booking settings',
+      }),
       defineSingleton({
         documentId: 'homepageOpinions',
         schemaType: 'homepageOpinions',

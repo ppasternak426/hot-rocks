@@ -27,4 +27,10 @@ foreach ($pending as $attempt) {
     }
 }
 
+require_once __DIR__.'/dated-inventory.php';
+require_once __DIR__.'/preview-messages.php';
+if (datedInventoryEnabled()) {
+    logPreviewMessages();
+}
+
 exit($errors > 0 ? 1 : 0);

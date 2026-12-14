@@ -1,9 +1,10 @@
-type SessionGroup = "shared" | "guided" | "private";
+type SessionGroup = "shared" | "guided" | "private" | "events";
 
 export const sessionGroups: { id: SessionGroup; label: string }[] = [
   { id: "shared", label: "Shared sauna" },
   { id: "guided", label: "Guided experiences" },
   { id: "private", label: "Private sauna and packages" },
+  { id: "events", label: "Events" },
 ];
 
 export const bookingSteps = [

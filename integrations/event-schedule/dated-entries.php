@@ -19,6 +19,8 @@ function defaultWeekendTemplate(): array
         ];
     }
 
+    $template[] = ['day' => 0, 'time' => FINAL_FOREST_TIME, 'service' => FOREST_SERVICE,
+        'price' => FINAL_FOREST_PRICE, 'minutes' => 60, 'quantity' => 1];
     return $template;
 }
 
@@ -75,7 +77,8 @@ function datedCreateEntry(Role $schedule, CarbonImmutable $start, array $slot, a
     $ticket->save();
 
     DB::table(DATED_SESSIONS)->insert([
-        'event_id' => $event->id, 'service' => $service, 'closed' => $closed,
+        'event_id' => $event->id, 'service' => $service,
+        'resource' => $type['resource'], 'capacity_mode' => $type['capacityMode'], 'fixed_group' => $type['fixedGroup'], 'closed' => $closed,
         'legacy_event_id' => $source?->id, 'legacy_ticket_id' => $sourceTicket?->id,
         'legacy_date' => $source ? $date : null,
         'people_per_ticket' => $type['peoplePerTicket'], 'shares_capacity' => $type['sharesSaunaCapacity'],

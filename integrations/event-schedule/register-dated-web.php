@@ -33,10 +33,6 @@ foreach ($updates as [$file, $anchor, $insertion, $before]) {
 }
 
 foreach ($files as $file => $text) {
-    $backup = $file.'.before-hot-rocks-dated';
-    if (!is_file($backup) && !copy($file, $backup)) {
-        throw new RuntimeException('Could not back up '.$file);
-    }
     $temporary = tempnam(dirname($file), 'hot-rocks-');
     if ($temporary === false || file_put_contents($temporary, $text) !== strlen($text)
         || !chmod($temporary, fileperms($file) & 0777) || !rename($temporary, $file)) {

@@ -20,6 +20,7 @@ interface Slot {
   date: string;
   time: string;
   remaining: number;
+  minutes?: number;
   maxGuests?: number;
   amount: number;
 }
@@ -124,7 +125,7 @@ function isDatedService(item: unknown): item is Service {
       (value) =>
         typeof value === "number" && Number.isSafeInteger(value) && value > 0,
     ) &&
-    service.minGuests === service.peoplePerTicket &&
+    (service.minGuests ?? 0) % (service.peoplePerTicket ?? 1) === 0 &&
     (service.maxGuests ?? 0) >= (service.minGuests ?? 1) &&
     typeof service.soldOut === "boolean"
   );
@@ -281,7 +282,7 @@ function initialiseBooking(form: HTMLFormElement) {
     if (!price) return;
 
     const unit =
-      service.bookingMode === "appointment"
+      service.fixedGroup || service.bookingMode === "appointment"
         ? "per booking"
         : service.minGuests === 1
           ? "per person"
@@ -291,7 +292,7 @@ function initialiseBooking(form: HTMLFormElement) {
   }
 
   function setGuests(service: Service, count = service.minGuests, slot?: Slot) {
-    const couple = service.id === "sauna-and-steak-for-two";
+    const couple = (service.peoplePerTicket ?? 1) > 1;
     const max = slot
       ? Math.min(slot.maxGuests ?? service.maxGuests, slot.remaining)
       : service.minGuests;
@@ -306,7 +307,9 @@ function initialiseBooking(form: HTMLFormElement) {
       ...Array.from({ length: countOptions }, (_, index) => {
         const value = String(service.minGuests + index * increment);
         return new Option(
-          couple && countOptions === 1 ? "1 booking for 2" : value,
+          couple && countOptions === 1
+            ? `1 booking for ${service.minGuests}`
+            : value,
           value,
         );
       }),
@@ -363,15 +366,23 @@ function initialiseBooking(form: HTMLFormElement) {
         const remaining = document.createElement("span");
         remaining.className = "booking-time-remaining";
         remaining.hidden = refreshingTimes;
-        if (service?.bookingMode === "appointment") {
+        if (service?.fixedGroup || service?.bookingMode === "appointment") {
           remaining.textContent = "1 booking left";
-        } else if (service?.id === "sauna-and-steak-for-two") {
-          const couples = Math.floor(slot.remaining / 2);
-          remaining.textContent = `${couples} ${couples === 1 ? "couple" : "couples"} left`;
+        } else if ((service?.peoplePerTicket ?? 1) > 1) {
+          const units = Math.floor(
+            slot.remaining / (service?.peoplePerTicket ?? 1),
+          );
+          remaining.textContent = `${units} ${units === 1 ? "ticket" : "tickets"} left`;
         } else {
           remaining.textContent = `${slot.remaining} ${slot.remaining === 1 ? "place" : "places"} left`;
         }
-        label.append(input, `${slot.time} `, remaining);
+        label.append(
+          input,
+          slot.minutes && slot.minutes !== service?.minutes
+            ? `${slot.time} · ${formatSampleDuration(slot.minutes)} `
+            : `${slot.time} `,
+          remaining,
+        );
         return label;
       }),
     );
@@ -452,11 +463,13 @@ function initialiseBooking(form: HTMLFormElement) {
     get<HTMLButtonElement>('[data-booking-action="previous-month"]').disabled =
       refreshingTimes || month <= today().slice(0, 7);
     const horizon = asDate(today());
-    horizon.setUTCDate(horizon.getUTCDate() + 89);
+    const finalDay = slots.at(-1)?.date;
+    if (finalDay) horizon.setTime(asDate(finalDay).getTime());
     get<HTMLButtonElement>('[data-booking-action="next-month"]').disabled =
       refreshingTimes || month >= isoDate(horizon).slice(0, 7);
   }
 
+  let linkedSlot = "";
   async function loadAvailability(
     preferred?: Slot,
     preferredCount?: number,
@@ -468,7 +481,8 @@ function initialiseBooking(form: HTMLFormElement) {
     const controller = new AbortController();
     availability = controller;
     const previousDay = preferred?.date ?? "";
-    const previousSlot = preferred?.id ?? "";
+    const previousSlot = preferred?.id ?? linkedSlot;
+    linkedSlot = "";
     slots = [];
     selectedDay = previousDay;
     selectedSlot = previousSlot;
@@ -493,7 +507,7 @@ function initialiseBooking(form: HTMLFormElement) {
       const first = restored ?? slots[0];
       selectedDay = slots.some(({ date }) => date === previousDay)
         ? previousDay
-        : "";
+        : (restored?.date ?? "");
       selectedSlot = restored?.id ?? "";
       if (previousDay && !selectedDay) {
         timeNotice = `No times left on ${shortDateLabel.format(asDate(previousDay))}. Choose another date.`;
@@ -629,7 +643,7 @@ function initialiseBooking(form: HTMLFormElement) {
         ? !pricedSlot
         : step === "session" && !services.some(({ soldOut }) => !soldOut);
     if (step === "review") {
-      promoField.hidden = selection?.service.id === "private";
+      promoField.hidden = selection?.service.bookingMode === "appointment";
       get("[data-booking-guest-summary]").textContent =
         `${name.value} · ${email.value}`;
     }
@@ -1203,12 +1217,7 @@ function initialiseBooking(form: HTMLFormElement) {
             ) {
               throw new Error("Invalid ticketed sessions");
             }
-            services = [
-              ...result.services,
-              ...services.filter(
-                ({ bookingMode }) => bookingMode === "appointment",
-              ),
-            ];
+            services = result.services;
             renderCatalog(catalog, services);
           } else if (result.mode !== "legacy") {
             throw new Error("Unknown booking catalog mode");
@@ -1235,6 +1244,18 @@ function initialiseBooking(form: HTMLFormElement) {
       status.hidden = false;
     }
     show("session", false);
+    if (requested && currentService()?.id === requested) {
+      linkedSlot = new URLSearchParams(location.search).get("slot") ?? "";
+      if (linkedSlot) {
+        get("[data-booking-picked-service]").textContent =
+          currentService()!.name;
+        edit("time");
+      }
+    } else if (requested && services.length) {
+      status.textContent =
+        "The selected session is unavailable. Choose another option.";
+      status.hidden = false;
+    }
     if (api) {
       void Promise.allSettled(
         services
