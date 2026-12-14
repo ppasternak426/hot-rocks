@@ -15,8 +15,9 @@
             </select>
         </label>
     @endif
-    <label>Start time <input name="time" type="time" value="{{ $slot['time'] ?? '' }}" required></label>
-    <label>Minutes <input name="minutes" type="number" min="15" max="480" value="{{ $slot['minutes'] ?? '' }}" required></label>
-    <label>Price (£) <input name="price" type="number" min="0.30" max="10000" step="0.01" value="{{ isset($slot['price']) ? number_format($slot['price'] / 100, 2, '.', '') : '' }}" required></label>
-    <label>Tickets <input name="quantity" type="number" min="1" max="500" value="{{ $slot['quantity'] ?? '' }}" required></label>
+    <label>Start time <input name="time" type="time" required value="{{ $slot['time'] ?? '' }}"></label>
+    <label>Minutes <input name="minutes" type="number" placeholder="Use default" min="15" max="480" value="{{ $slot['minutes'] ?? '' }}"></label>
+    <label>Price (£) <input name="price" type="number" placeholder="Use default" min="0.30" max="10000" step="0.01" value="{{ isset($slot['price']) ? number_format($slot['price'] / 100, 2, '.', '') : '' }}"></label>
+    <label>Tickets <input name="quantity" type="number" placeholder="Use default" min="1" max="500" value="{{ $slot['quantity'] ?? '' }}"></label>
 </div>
+<p class="muted">Leave minutes, price or tickets blank to use the published default for this type.</p>

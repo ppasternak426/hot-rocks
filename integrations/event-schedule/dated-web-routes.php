@@ -30,6 +30,10 @@ if (parse_url((string) config('app.url'), PHP_URL_HOST) === PREVIEW_HOST) {
 }
 View::addNamespace('hot-rocks-bookings', __DIR__.'/views');
 Route::middleware(['auth', 'verified'])->group(static function (): void {
+    Route::get('/manage-bookings/slot-defaults.js', static fn () =>
+        response(file_get_contents(__DIR__.'/slot-defaults.js'), 200, [
+            'Content-Type' => 'application/javascript', 'Cache-Control' => 'private, no-store',
+        ]))->name('hot-rocks.defaults');
     Route::get('/manage-bookings', static fn (Request $request) => showManageBookings($request))
         ->name('hot-rocks.manage');
     Route::post('/manage-bookings', static fn (Request $request) => updateManageBookings($request))

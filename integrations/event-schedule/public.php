@@ -331,7 +331,7 @@ try {
             sendJson(['mode' => 'legacy']);
         }
         $today = CarbonImmutable::today(BOOKING_TIMEZONE);
-        $active = datedEntriesBetween($today, $today->addDays(defined('HOT_ROCKS_FINAL_SCHEDULE') && datedInventoryEnabled() ? datedCatalog()['days'] : BOOKING_HORIZON))->reorder()->distinct()->pluck('hr.service');
+        $active = datedEntriesBetween($today, $today->addDays(defined('HOT_ROCKS_FINAL_SCHEDULE') && datedInventoryEnabled() ? datedCatalog()['days'] : BOOKING_HORIZON))->reorder()->select('hr.service')->distinct()->toBase()->pluck('hr.service');
         $services = [];
         foreach (array_intersect(array_keys(datedTicketTypes()), $active->all()) as $id) {
             $type = datedTicketTypes()[$id] ?? null;

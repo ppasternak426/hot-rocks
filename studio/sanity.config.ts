@@ -25,6 +25,8 @@ export default defineConfig({
   ],
 
   document: {
+    newDocumentOptions: (options) =>
+      options.filter((option) => option.templateId !== 'ticketedSessionType'),
     singletons: [
       defineSingleton({
         documentId: 'bookingSettings',

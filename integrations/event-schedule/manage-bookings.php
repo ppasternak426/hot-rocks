@@ -72,6 +72,15 @@ function checkSessionConflicts(CarbonImmutable $start, int $minutes, array $type
 
 function manageSlot(Request $request): array
 {
+    $service = $request->input('service');
+    $defaults = is_string($service) ? datedTicketTypes()[$service] ?? null : null;
+    if ($defaults) {
+        foreach (['minutes', 'price', 'quantity'] as $field) {
+            if (!$request->filled($field)) {
+                $request->merge([$field => $defaults[$field]]);
+            }
+        }
+    }
     $values = $request->validate([
         'service' => ['required', 'string', 'max:160'],
         'time' => ['required', 'date_format:H:i'],
