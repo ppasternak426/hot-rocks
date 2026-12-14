@@ -11,11 +11,12 @@
 | Capacity               | Local peak tests covered partial overlaps and simultaneous departures. Server tests covered exclusive conflicts, a five-person unpaid manual reservation, duplicate submission, a simulated shared occupancy and independent Forest View stock.                                            |
 | Discounts and messages | A 10% service code reduced £15.50 to £13.95. Confirmation and cancellation were logged for the manual test. The paid sandbox reservation produced one private confirmation record.                                                                                                         |
 | Chrome checkout        | Published one Forest View start from the owner form. Checked £125 for both one and eight guests. Completed Stripe sandbox checkout, saw Booking confirmed, Sold out and 1/1 in the owner panel. Closed sales and removed the test. The test transaction remains in Stripe sandbox history. |
+| Anonymous and mobile   | A fresh unauthenticated browser redirected from Manage bookings to login. At 390 × 844 the empty calendar, request links and disabled continuation button were visible without horizontal clipping.                                                                                        |
 | Cleanup                | Final counts were zero events, sales and dated starts. The preview showed no sessions available. Old releases, staging scripts, archives and temporary cron jobs were removed. The two permanent Schedule tasks and the owner account were preserved.                                      |
 
 ## Remaining before public launch
 
-- Repeat on mobile and in a fresh anonymous browser. Check registration, direct links, focus and keyboard access.
+- Repeat the full checkout with inventory on mobile. Check registration, direct links, focus and keyboard access.
 - Publish and retire a dedicated new online event and a new session end to end. Verify the scheduled static rebuild and the separate Events section. No speculative public content was added.
 - Verify Stripe webhook delivery independently of the browser return, failed payments, expiry, refunds, simultaneous last-place orders, reminder and change messages. Exercise discount limits and date scopes. The successful sandbox payment alone does not establish those cases.
 - Review the About page copy and initial dates. Approve the production origin, payment keys, webhook, email delivery, cancellation policy and cutover separately. The current checkout intentionally only accepts test keys.
