@@ -88,5 +88,3 @@ export const sessionComparison: Partial<Record<string, SessionComparison>> = {
     format: "Shared sauna and dinner for two",
   },
 };
-
-export const onRequestSessionId = "private-sauna-lough-view";

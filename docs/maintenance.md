@@ -98,3 +98,9 @@ On 26 November 2026, all three custom subdomains were provisioned on Hostinger B
 The static build reads published sessions and events from Sanity. Publish new documents or edits and wait for the Astro rebuild. An event can omit its date. Hide from booking page removes the listing on the next build and does not close sales. Use Manage bookings to close sales. Request-only sessions can set their booking section.
 
 For existing listings, adding dates needs no rebuild. Deploy the updated Event Schedule public.php separately for firstDate and firstTime (UK local time) and the optional includeSoldOut=1 availability query. The catalogue retains unavailable offers if the scheduler is offline. Verify one empty calendar, one mixed sold-out and available date, and an event with no editorial date on preview after deployment.
+
+### Session availability in Studio
+
+Choose **Information only** for a description without sales or enquiry actions, **By request** for enquiries, or **Book online** for ticketed inventory. Only online offers need sales settings. Session category and duration are optional for non-online listings. **Hide from booking page** is independent of availability. Whisking It Up and Traditional Pirts are information-only and hidden on `/book`. Their session pages remain published.
+
+The active catalogue ignores historical `bookingDemo` values. They are retained as hidden read-only data. The older non-dated PHP fallback is outside this migration. Keep dated inventory enabled.

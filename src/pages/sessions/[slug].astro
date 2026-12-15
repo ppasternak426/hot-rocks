@@ -3,7 +3,11 @@ import { sitePath } from "../../data/site-path";
 import PageIntro from "../../components/PageIntro.astro";
 import SanityPhoto from "../../components/SanityPhoto.astro";
 import { sessionComparison } from "../../data/session-comparison";
-import { getSessionCatalog, onlineBooking } from "../../data/sessions";
+import {
+  getSessionCatalog,
+  bookingLabel,
+  onlineBooking,
+} from "../../data/sessions";
 import SiteLayout from "../../layouts/SiteLayout.astro";
 
 export async function getStaticPaths() {
@@ -15,7 +19,8 @@ export async function getStaticPaths() {
 }
 
 const { session } = Astro.props;
-const isByRequest = session.hideFromBooking || !onlineBooking(session);
+const isByRequest = session.salesMode === "request";
+const canBook = !session.hideFromBooking && !!onlineBooking(session);
 const facts = sessionComparison[session.id];
 const paragraphs = session.description.trim().split(/\n+/);
 const sentences = Array.from(
@@ -38,20 +43,12 @@ if (paragraphs.length === 1 && sentences.length >= 4) {
 <SiteLayout title={session.name} description={session.summary}>
   <PageIntro title={session.name} intro={session.summary}>
     <p class="session-detail-facts">
-      {[
-        facts?.duration,
-        facts?.format,
-        session.bookingPaused
-          ? "Bookings paused"
-          : isByRequest
-            ? "By enquiry"
-            : "Book online",
-      ]
+      {[facts?.duration, facts?.format, bookingLabel(session)]
         .filter(Boolean)
         .join(" · ")}
     </p>
     <div class="actions">
-      {!session.bookingPaused && (
+      {(isByRequest || canBook) && (
         <a
           class="button"
           href={sitePath(

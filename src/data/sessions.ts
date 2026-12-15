@@ -1,8 +1,7 @@
 import { z } from "astro/zod";
 import { sanityClient } from "sanity:client";
-import { onRequestSessionId } from "./session-comparison";
 
-const bookingDemoSchema = z
+const offerSchema = z
   .object({
     group: z.enum(["shared", "guided", "private", "events"]),
     minutes: z.number().int().positive(),
@@ -14,7 +13,7 @@ const bookingDemoSchema = z
     message: "Maximum guests must be at least the minimum guest count",
   });
 
-export type DemoService = z.infer<typeof bookingDemoSchema> & {
+export type DemoService = z.infer<typeof offerSchema> & {
   id: string;
   name: string;
   bookingMode: "tickets" | "appointment";
@@ -34,8 +33,9 @@ const sessionSchema = z.object({
   bookingPaused: z.boolean(),
   hideFromBooking: z.boolean().default(false),
   availabilityNotice: z.string().nullable(),
-  bookingDemo: bookingDemoSchema.nullable(),
-  bookingMode: z.enum(["tickets", "appointment", "request"]).nullable(),
+  offer: offerSchema.nullable(),
+  bookingGroup: z.enum(["shared", "guided", "private"]).nullish(),
+  salesMode: z.enum(["online", "request", "information"]),
   image: z.object({
     url: z.url(),
     alt: z.string().min(1),
@@ -58,9 +58,10 @@ const catalogQuery = `{
     description,
     availabilityNotice,
     "hideFromBooking":coalesce(hideFromBooking,false),
-    "bookingPaused": coalesce(bookingPaused, slug.current == "whisking-it-up"),
-    "bookingDemo": select(salesMode == "online" => offer, bookingDemo) { group, minutes, minGuests, maxGuests, "note": coalesce(note, "") },
-    "bookingMode": select(salesMode == "online" => "tickets", salesMode == "request" => "request", bookingSource.kind in ["tickets", "appointment", "request"] => bookingSource.kind, null),
+    "bookingPaused": salesMode == "online" && coalesce(bookingPaused,false),
+    "salesMode":coalesce(salesMode,"request"),
+    bookingGroup,
+    "offer": select(salesMode == "online" => offer {group,minutes,minGuests,maxGuests,"note":coalesce(note,"")}),
     image {
       alt,
       "url": asset->url,
@@ -74,40 +75,22 @@ const catalogQuery = `{
   )
 }`;
 
-const legacyBookingIds = new Set([
-  "communal",
-  "textile-free-sauna",
-  "slow-sauna",
-  "slow-sauna-textile-free",
-  "rituals",
-  "whisking-it-up",
-  "private",
-  "sauna-and-steak-for-two",
-]);
-
+type Session = z.infer<typeof sessionSchema>;
 export function onlineBooking({
   id,
   name,
-  bookingDemo,
-  bookingMode,
+  offer,
+  salesMode,
   bookingPaused,
-}: z.infer<typeof sessionSchema>): DemoService | undefined {
-  if (
-    bookingPaused ||
-    !bookingDemo ||
-    id === onRequestSessionId ||
-    bookingMode === "request"
-  )
-    return;
-  if (bookingMode || legacyBookingIds.has(id)) {
-    return {
-      ...bookingDemo,
-      id,
-      name,
-      bookingMode:
-        bookingMode ?? (id === "private" ? "appointment" : "tickets"),
-    };
-  }
+}: Session): DemoService | undefined {
+  if (salesMode !== "online" || bookingPaused || !offer) return;
+  return { ...offer, id, name, bookingMode: "tickets" };
+}
+export function bookingLabel(session: Session) {
+  if (session.salesMode === "information") return "Information only";
+  if (session.bookingPaused) return "Bookings paused";
+  if (session.salesMode === "request") return "By enquiry";
+  return session.hideFromBooking ? null : "Book online";
 }
 
 export async function getSessionCatalog() {

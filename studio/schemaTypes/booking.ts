@@ -54,7 +54,7 @@ export const bookingFields = (event: boolean) => [
       list: [
         {title: 'Book online', value: 'online'},
         {title: 'By request', value: 'request'},
-        ...(event ? [{title: 'Information only', value: 'information'}] : []),
+        {title: 'Information only', value: 'information'},
       ],
     },
     validation: (r) => r.required(),

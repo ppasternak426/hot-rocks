@@ -5,7 +5,7 @@ import {
   sessionCategories,
   sessionComparison,
 } from "../data/session-comparison";
-import { getSessionCatalog, onlineBooking } from "../data/sessions";
+import { getSessionCatalog, bookingLabel } from "../data/sessions";
 import SiteLayout from "../layouts/SiteLayout.astro";
 
 const { all: sessions } = await getSessionCatalog();
@@ -13,9 +13,11 @@ const groups = sessionCategories
   .map((category) => ({
     ...category,
     sessions: sessions.filter(
-      ({ id, bookingDemo }) =>
-        (bookingDemo?.group ?? sessionComparison[id]?.category ?? "other") ===
-        category.id,
+      ({ id, offer, bookingGroup }) =>
+        (offer?.group ??
+          bookingGroup ??
+          sessionComparison[id]?.category ??
+          "other") === category.id,
     ),
   }))
   .filter((group) => group.sessions.length > 0);
@@ -58,11 +60,7 @@ const groups = sessionCategories
           {sessions.map((session) => {
             const { id, name, summary } = session;
             const facts = sessionComparison[id];
-            const booking = session.bookingPaused
-              ? "Bookings paused"
-              : !session.hideFromBooking && onlineBooking(session)
-                ? "Book online"
-                : "By enquiry";
+            const booking = bookingLabel(session);
             return (
               <li id={id} tabindex="-1">
                 <a

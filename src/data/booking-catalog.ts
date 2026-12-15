@@ -17,11 +17,11 @@ export async function getBookingCatalog() {
   const rows = await sanityClient.fetch<unknown>(
     `*[_type in ["saunaSession","event"] && hideFromBooking != true] | order(offer.order asc, _createdAt asc) {
  "id":slug.current,"name":title,"mode":coalesce(salesMode,"request"),
- "group":select(_type=="event"=>"events",coalesce(select(salesMode=="online"=>offer.group),bookingGroup,bookingDemo.group,select(slug.current match "private*"=>"private","guided"))),
- "paused":coalesce(bookingPaused,slug.current=="whisking-it-up"),
+ "group":select(_type=="event"=>"events",coalesce(select(salesMode=="online"=>offer.group),bookingGroup,"guided")),
+ "paused":salesMode=="online" && coalesce(bookingPaused,false),
  "notice":availabilityNotice,startsAt,
  "price":select(salesMode=="online"=>offer.price),
- "minutes":coalesce(offer.minutes,bookingDemo.minutes)
+ "minutes":select(salesMode=="online"=>offer.minutes,durationMinutes)
  }`,
     {},
     { perspective: "published" },
