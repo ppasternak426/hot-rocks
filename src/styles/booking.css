@@ -805,3 +805,23 @@ button.booking-progress-entry:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;
 }
+
+.booking-request {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  cursor: default;
+}
+.booking-request .booking-contact-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+@media (max-width: 32rem) {
+  .booking-request {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    justify-items: start;
+  }
+}

@@ -160,7 +160,7 @@ function renderCatalog(
       const status = entry.paused
         ? entry.notice || "Currently unavailable"
         : entry.mode === "request"
-          ? "Available on request"
+          ? ""
           : entry.mode === "information"
             ? "Information only"
             : failed
@@ -175,27 +175,17 @@ function renderCatalog(
       const row = document.createElement("div");
       row.className = "booking-service";
       row.dataset.offer = entry.id;
-      const input = document.createElement("input");
-      input.type = "radio";
-      input.name = "service";
-      input.value = entry.id;
-      input.required = available;
-      input.disabled = !available;
-      input.id = "offer-" + entry.group + "-" + entry.id;
+      const offerId = "offer-" + entry.group + "-" + entry.id;
       const name = document.createElement("div");
       name.className = "booking-service-name";
-      const label = document.createElement("label");
-      label.htmlFor = input.id;
       const title = document.createElement("a");
       title.className = "booking-service-title";
-      title.id = input.id + "-title";
+      title.id = offerId + "-title";
       const section = entry.group === "events" ? "events" : "sessions";
       title.href = sitePath(`/${section}/${entry.id}/`);
       title.textContent = entry.name;
       const details = document.createElement("span");
-      details.id = input.id + "-details";
-      input.setAttribute("aria-labelledby", title.id);
-      input.setAttribute("aria-describedby", details.id);
+      details.id = offerId + "-details";
       const duration = service?.minutes ?? entry.minutes;
       details.textContent = [
         entry.group === "events" ? dateText : "",
@@ -213,22 +203,44 @@ function renderCatalog(
         price.dataset.bookingSessionPrice = entry.id;
         details.append(price);
       }
-      label.append(details);
-      name.append(title, label);
-      if (entry.mode === "request" && !entry.paused) {
+      name.append(title);
+      if (entry.mode === "request") {
+        row.classList.add("booking-request");
+        if (details.textContent) name.append(details);
         const contact = document.createElement("a");
         contact.href = sitePath("/visit/#contact");
         contact.textContent = "Contact us";
         contact.setAttribute("aria-label", "Contact us — " + entry.name);
-        name.append(contact);
+        contact.className = "booking-contact-link";
+        row.append(name, contact);
+      } else {
+        const input = document.createElement("input");
+        input.type = "radio";
+        input.name = "service";
+        input.value = entry.id;
+        input.required = available;
+        input.disabled = !available;
+        input.id = offerId;
+        input.setAttribute("aria-labelledby", title.id);
+        input.setAttribute("aria-describedby", details.id);
+        const label = document.createElement("label");
+        label.htmlFor = input.id;
+        label.append(details);
+        name.append(label);
+        row.append(input, name);
       }
-      row.append(input, name);
       return { row, available, entry };
     })
     .sort((a, b) => Number(b.available) - Number(a.available));
   container.replaceChildren();
-  for (const { id, label } of sessionGroups) {
-    const choices = rows.filter(({ entry }) => entry.group === id);
+  for (const { id, label } of [
+    ...sessionGroups,
+    { id: "request", label: "Available on request" },
+  ]) {
+    const choices = rows.filter(
+      ({ entry }) =>
+        (entry.mode === "request" ? "request" : entry.group) === id,
+    );
     if (!choices.length) continue;
     const group = document.createElement("fieldset");
     group.className = "booking-service-group";
@@ -1342,8 +1354,12 @@ function initialiseBooking(form: HTMLFormElement) {
     ).find((input) => input.value === requested);
     if (target && !target.disabled) target.checked = true;
     show("session", false);
-    if (initial && target?.disabled) {
-      const row = target.closest<HTMLElement>(".booking-service")!;
+    const row = requested
+      ? catalog.querySelector<HTMLElement>(
+          `[data-offer="${CSS.escape(requested)}"]`,
+        )
+      : null;
+    if (initial && row && !target?.checked) {
       row.tabIndex = -1;
       row.focus({ preventScroll: true });
       row.scrollIntoView({ block: "center" });
