@@ -194,6 +194,7 @@ button.booking-progress-entry:focus-visible {
 }
 
 .booking-service {
+  position: relative;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 0.6rem;
@@ -222,7 +223,7 @@ button.booking-progress-entry:focus-visible {
   border-color: var(--walnut);
 }
 
-.booking-service:focus-within,
+.booking-service:has(input:focus-visible),
 .booking-choices label:focus-within,
 .booking-check:focus-within {
   outline: 2px solid var(--walnut);
@@ -760,7 +761,39 @@ button.booking-progress-entry:focus-visible {
   display: grid;
   cursor: inherit;
 }
-.booking-service-name a,
+/* Let the label cover the row without nesting links inside it. */
+.booking-service:has(input:enabled) label::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.booking-service input,
+.booking-service-name a {
+  position: relative;
+  z-index: 1;
+}
+.booking-service-name a {
+  justify-self: start;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  min-height: 1.5rem;
+  cursor: pointer;
+}
+.booking-service-title {
+  font-weight: 700;
+}
+.booking-service-name a:not(.booking-service-title) {
+  padding-block: 0.4rem;
+}
+.booking-service-name a:hover {
+  text-decoration-thickness: 2px;
+}
+.booking-service-name a:focus-visible {
+  outline: 2px solid var(--espresso);
+  outline-offset: 3px;
+}
 [data-booking-catalog-status] button {
   display: inline-block;
   text-decoration: underline;

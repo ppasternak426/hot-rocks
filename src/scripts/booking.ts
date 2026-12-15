@@ -186,9 +186,16 @@ function renderCatalog(
       name.className = "booking-service-name";
       const label = document.createElement("label");
       label.htmlFor = input.id;
-      const title = document.createElement("strong");
+      const title = document.createElement("a");
+      title.className = "booking-service-title";
+      title.id = input.id + "-title";
+      const section = entry.group === "events" ? "events" : "sessions";
+      title.href = sitePath(`/${section}/${entry.id}/`);
       title.textContent = entry.name;
       const details = document.createElement("span");
+      details.id = input.id + "-details";
+      input.setAttribute("aria-labelledby", title.id);
+      input.setAttribute("aria-describedby", details.id);
       const duration = service?.minutes ?? entry.minutes;
       details.textContent = [
         entry.group === "events" ? dateText : "",
@@ -206,25 +213,15 @@ function renderCatalog(
         price.dataset.bookingSessionPrice = entry.id;
         details.append(price);
       }
-      label.append(title, details);
-      name.append(label);
-      function link(text: string, path: string) {
-        const a = document.createElement("a");
-        a.href = sitePath(path);
-        a.textContent = text;
-        a.setAttribute("aria-label", text + " — " + entry.name);
-        name.append(a);
+      label.append(details);
+      name.append(title, label);
+      if (entry.mode === "request" && !entry.paused) {
+        const contact = document.createElement("a");
+        contact.href = sitePath("/visit/#contact");
+        contact.textContent = "Contact us";
+        contact.setAttribute("aria-label", "Contact us — " + entry.name);
+        name.append(contact);
       }
-      link(
-        "View details",
-        "/" +
-          (entry.group === "events" ? "events" : "sessions") +
-          "/" +
-          entry.id +
-          "/",
-      );
-      if (entry.mode === "request" && !entry.paused)
-        link("Contact us", "/visit/#contact");
       row.append(input, name);
       return { row, available, entry };
     })
