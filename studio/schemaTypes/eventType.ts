@@ -46,7 +46,6 @@ export const eventType = defineType({
       description:
         'Check the time zone when entering the start time. The website displays UK time.',
       type: 'datetime',
-      validation: (rule) => rule.required(),
     }),
     defineField({
       name: 'image',

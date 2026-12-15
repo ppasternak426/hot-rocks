@@ -347,6 +347,7 @@ try {
                 'id' => $id, 'name' => $type['name'], 'group' => $type['group'], 'minutes' => $type['minutes'],
                 'bookingMode' => 'tickets', 'minGuests' => $booking['min'], 'maxGuests' => $booking['max'],
                 'fixedGroup' => $booking['fixedGroup'], 'peoplePerTicket' => $booking['peoplePerTicket'], 'note' => (string) ($type['note'] ?? ''),
+                'firstDate' => $slots[0]['date'], 'firstTime' => $slots[0]['time'],
                 'soldOut' => !array_filter($slots, static fn (array $slot) => $slot['maxGuests'] >= $booking['min']),
             ];
         }
@@ -367,7 +368,8 @@ try {
         sendJson(['error' => 'Invalid guest count for this session.'], 422);
     }
     if ($method === 'GET') {
-        sendJson(availability($booking, $guests));
+        $showFull = ($data['includeSoldOut'] ?? '') === '1' && $guests === $booking['min'];
+        sendJson(availability($booking, $guests, includeSoldOut: $showFull));
     }
 
     $slot = $data['slot'] ?? null;

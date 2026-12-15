@@ -21,6 +21,8 @@ export type DemoService = z.infer<typeof bookingDemoSchema> & {
   peoplePerTicket?: number;
   fixedGroup?: boolean;
   soldOut?: boolean;
+  firstDate?: string;
+  firstTime?: string;
 };
 
 const sessionSchema = z.object({
@@ -30,6 +32,7 @@ const sessionSchema = z.object({
   summary: z.string().min(1),
   description: z.string().min(1),
   bookingPaused: z.boolean(),
+  hideFromBooking: z.boolean().default(false),
   availabilityNotice: z.string().nullable(),
   bookingDemo: bookingDemoSchema.nullable(),
   bookingMode: z.enum(["tickets", "appointment", "request"]).nullable(),
@@ -54,6 +57,7 @@ const catalogQuery = `{
     summary,
     description,
     availabilityNotice,
+    "hideFromBooking":coalesce(hideFromBooking,false),
     "bookingPaused": coalesce(bookingPaused, slug.current == "whisking-it-up"),
     "bookingDemo": select(salesMode == "online" => offer, bookingDemo) { group, minutes, minGuests, maxGuests, "note": coalesce(note, "") },
     "bookingMode": select(salesMode == "online" => "tickets", salesMode == "request" => "request", bookingSource.kind in ["tickets", "appointment", "request"] => bookingSource.kind, null),

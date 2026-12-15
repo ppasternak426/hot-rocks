@@ -6,8 +6,9 @@ const eventSchema = z.object({
   title: z.string().trim().min(1),
   shortDescription: z.string().trim().nullish(),
   description: z.string().trim().min(1),
+  hideFromBooking: z.boolean(),
   salesMode: z.enum(["information", "request", "online"]),
-  startsAt: z.iso.datetime({ offset: true }),
+  startsAt: z.iso.datetime({ offset: true }).nullish(),
   image: z
     .object({
       url: z.url(),
@@ -25,6 +26,7 @@ const eventProjection = `{
   title,
   shortDescription,
   description,
+  "hideFromBooking":coalesce(hideFromBooking,false),
   "salesMode": coalesce(salesMode, "request"),
   startsAt,
   "image": select(defined(image.asset) => image {
@@ -59,7 +61,8 @@ const eventTimeFormatter = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Europe/London",
 });
 
-export function formatCompactEventDate(startsAt: string) {
+export function formatCompactEventDate(startsAt?: string | null) {
+  if (!startsAt) return { day: "Date", time: "TBA" };
   const date = new Date(startsAt);
   return {
     day: compactEventDateFormatter.format(date),
@@ -67,7 +70,8 @@ export function formatCompactEventDate(startsAt: string) {
   };
 }
 
-export function formatEventDate(startsAt: string): string {
+export function formatEventDate(startsAt?: string | null): string {
+  if (!startsAt) return "Date to be announced";
   return eventDateFormatter.format(new Date(startsAt));
 }
 

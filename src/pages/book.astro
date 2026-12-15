@@ -1,12 +1,9 @@
 ---
+import { getBookingCatalog } from "../data/booking-catalog";
 import { sitePath } from "../data/site-path";
 import { Image } from "astro:assets";
 import view from "../assets/home/lough-neagh-sauna.jpg";
-import {
-  bookingSteps,
-  formatSampleDuration,
-  sessionGroups,
-} from "../data/booking-demo";
+import { bookingSteps } from "../data/booking-demo";
 import SiteLayout from "../layouts/SiteLayout.astro";
 import { getSessionCatalog, onlineBooking } from "../data/sessions";
 import "../styles/booking.css";
@@ -15,15 +12,7 @@ const { all: sessions } = await getSessionCatalog();
 const services = sessions
   .map(onlineBooking)
   .filter((service) => service !== undefined);
-const groups = sessionGroups
-  .map((group) => ({
-    ...group,
-    services: services.filter((service) => service.group === group.id),
-  }))
-  .filter((group) => group.services.length > 0);
-const unconfiguredSessions = sessions.filter(
-  (session) => !session.bookingPaused && !onlineBooking(session),
-);
+const entries = await getBookingCatalog();
 const bookingApi = import.meta.env.PUBLIC_BOOKING_API_URL;
 ---
 
@@ -49,6 +38,7 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API_URL;
 
     <form
       id="booking-demo"
+      data-entries={JSON.stringify(entries)}
       data-services={JSON.stringify(services)}
       data-api={bookingApi}
       inert
@@ -93,56 +83,7 @@ const bookingApi = import.meta.env.PUBLIC_BOOKING_API_URL;
             <h2 tabindex="-1">Choose a session</h2>
             <p class="booking-lede">Choose a session to see available times.</p>
             <p data-booking-catalog-status role="status" hidden></p>
-            <div data-booking-catalog>
-              {groups.map(({ label, services }) => (
-                <fieldset class="booking-service-group">
-                  <legend>{label}</legend>
-                  {services.map((service) => (
-                    <label class="booking-service">
-                      <input
-                        type="radio"
-                        name="service"
-                        value={service.id}
-                        required
-                      />
-                      <span class="booking-service-name">
-                        <strong>{service.name}</strong>
-                        <span>
-                          {formatSampleDuration(service.minutes)}
-                          <span
-                            data-booking-session-price={service.id}
-                            hidden
-                          ></span>
-                          {service.note && <> · {service.note}</>}
-                        </span>
-                      </span>
-                    </label>
-                  ))}
-                </fieldset>
-              ))}
-            </div>
-
-            {unconfiguredSessions.length > 0 && (
-              <div class="booking-service-group">
-                <h3>More sessions</h3>
-                <p>Available by request.</p>
-                <ul>
-                  {unconfiguredSessions.map((session) => (
-                    <li>
-                      <a href={sitePath(`/sessions/${session.id}/`)}>
-                        {session.name}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-                <a
-                  class="text-link booking-contact-link"
-                  href={sitePath("/visit/#contact")}
-                >
-                  <span>Contact us</span>
-                </a>
-              </div>
-            )}
+            <div data-booking-catalog></div>
           </fieldset>
 
           <fieldset

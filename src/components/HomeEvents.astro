@@ -23,12 +23,15 @@ const now = Date.now();
       <EventCards events={events} showPastStatus />
     </div>
     <ul class="home-event-list ruled-list" role="list">
-      {events.map(({ slug, title, shortDescription, startsAt }) => {
+      {events.map(({ slug, title, shortDescription, salesMode, startsAt }) => {
         const { day, time } = formatCompactEventDate(startsAt);
         return (
           <li>
             <a href={sitePath(`/events/${slug}/`)}>
-              <time datetime={startsAt}>
+              <time
+                data-event-date={salesMode === "online" ? slug : undefined}
+                datetime={startsAt}
+              >
                 <span>{day}</span>
                 <span>{time}</span>
               </time>
@@ -39,7 +42,9 @@ const now = Date.now();
                     {shortDescription}
                   </small>
                 )}
-                {Date.parse(startsAt) < now && <small>Past event</small>}
+                {startsAt && Date.parse(startsAt) < now && (
+                  <small data-past-event>Past event</small>
+                )}
               </span>
               <span class="feature-card-arrow" aria-hidden="true"></span>
             </a>

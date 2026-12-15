@@ -9,6 +9,17 @@ export const saunaSessionType = defineType({
   type: 'document',
   fields: [
     ...bookingFields(false),
+    defineField({
+      name: 'bookingGroup',
+      title: 'Booking section for requests',
+      type: 'string',
+      hidden: ({document}) => document?.salesMode === 'online',
+      options: {list: [
+        {title: 'Shared sauna', value: 'shared'},
+        {title: 'Guided experiences', value: 'guided'},
+        {title: 'Private sauna and packages', value: 'private'},
+      ]},
+    }),
     defineField({name: 'title', type: 'string', validation: (rule) => rule.required()}),
     defineField({
       name: 'slug',

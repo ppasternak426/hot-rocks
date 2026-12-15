@@ -92,3 +92,9 @@ On 26 November 2026, all three custom subdomains were provisioned on Hostinger B
 3. Run checks appropriate to the change, including `bun run check` for code changes. Use a safe, agreed test environment for booking and payment verification.
 4. For an authorized deployment, check the build and deployment result and verify the intended site and behavior. Record limitations and any checks not performed.
 5. Update this guide and any linked instructions when configuration, access, procedures or verified status changes. Keep secrets and customer data out of documentation.
+
+### Booking catalogue visibility
+
+The static build reads published sessions and events from Sanity. Publish new documents or edits and wait for the Astro rebuild. An event can omit its date. Hide from booking page removes the listing on the next build and does not close sales. Use Manage bookings to close sales. Request-only sessions can set their booking section.
+
+For existing listings, adding dates needs no rebuild. Deploy the updated Event Schedule public.php separately for firstDate and firstTime (UK local time) and the optional includeSoldOut=1 availability query. The catalogue retains unavailable offers if the scheduler is offline. Verify one empty calendar, one mixed sold-out and available date, and an event with no editorial date on preview after deployment.

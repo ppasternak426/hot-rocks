@@ -60,7 +60,7 @@ const groups = sessionCategories
             const facts = sessionComparison[id];
             const booking = session.bookingPaused
               ? "Bookings paused"
-              : onlineBooking(session)
+              : !session.hideFromBooking && onlineBooking(session)
                 ? "Book online"
                 : "By enquiry";
             return (

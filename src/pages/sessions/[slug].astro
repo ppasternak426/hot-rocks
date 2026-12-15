@@ -15,7 +15,7 @@ export async function getStaticPaths() {
 }
 
 const { session } = Astro.props;
-const isByRequest = !onlineBooking(session);
+const isByRequest = session.hideFromBooking || !onlineBooking(session);
 const facts = sessionComparison[session.id];
 const paragraphs = session.description.trim().split(/\n+/);
 const sentences = Array.from(

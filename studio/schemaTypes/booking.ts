@@ -39,6 +39,13 @@ export const bookingSettings = defineType({
 
 export const bookingFields = (event: boolean) => [
   defineField({
+    name: 'hideFromBooking',
+    title: 'Hide from booking page',
+    type: 'boolean',
+    initialValue: false,
+    description: 'Hide this listing on /book only. Close sales separately in Event Schedule.',
+  }),
+  defineField({
     name: 'salesMode',
     title: 'Availability',
     type: 'string',

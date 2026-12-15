@@ -18,13 +18,15 @@ const { event } = Astro.props;
 <SiteLayout title={event.title} description={event.description}>
   <PageIntro title={event.title} intro={event.description}>
     <p>
-      <time datetime={event.startsAt}>{formatEventDate(event.startsAt)}</time>
+      <time data-detail-date datetime={event.startsAt}>
+        {formatEventDate(event.startsAt)}
+      </time>
     </p>
     <div class="actions">
       <a class="text-link text-link-back" href={sitePath("/events/")}>
         Back to events
       </a>
-      {event.salesMode === "online" && (
+      {event.salesMode === "online" && !event.hideFromBooking && (
         <div
           data-event-starts
           data-api={import.meta.env.PUBLIC_BOOKING_API_URL}
@@ -104,6 +106,21 @@ const { event } = Astro.props;
       const service = catalog.services.find(
         (item: { id: string }) => item.id === root.dataset.slug,
       );
+      const publishedDate =
+        document.querySelector<HTMLElement>("[data-detail-date]");
+      if (publishedDate && service?.firstDate && service.firstTime) {
+        publishedDate.setAttribute(
+          "datetime",
+          service.firstDate + "T" + service.firstTime,
+        );
+        publishedDate.textContent =
+          new Date(service.firstDate + "T12:00Z").toLocaleDateString("en-GB", {
+            dateStyle: "long",
+            timeZone: "UTC",
+          }) +
+          " at " +
+          service.firstTime;
+      }
       if (!service || service.soldOut) {
         status.textContent = service ? "Sold out." : "No dates available yet.";
         book.hidden = true;

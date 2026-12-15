@@ -1,3 +1,5 @@
+import type { CatalogEntry } from "../data/booking-catalog";
+import { sitePath } from "../data/site-path";
 import {
   bookingSteps,
   formatBookingPrice,
@@ -83,7 +85,7 @@ function isSlot(item: unknown): item is Slot {
     (!("maxGuests" in item) ||
       (typeof item.maxGuests === "number" &&
         Number.isSafeInteger(item.maxGuests) &&
-        item.maxGuests > 0 &&
+        item.maxGuests >= 0 &&
         item.maxGuests <= item.remaining)) &&
     "amount" in item &&
     typeof item.amount === "number" &&
@@ -131,47 +133,114 @@ function isDatedService(item: unknown): item is Service {
   );
 }
 
-function renderCatalog(container: HTMLElement, services: Service[]) {
-  const groups = sessionGroups.flatMap(({ id, label }) => {
-    const choices = services.filter((service) => service.group === id);
-    if (!choices.length) return [];
-
+function renderCatalog(
+  container: HTMLElement,
+  entries: CatalogEntry[],
+  services: Service[],
+  failed = false,
+) {
+  const live = new Map(services.map((service) => [service.id, service]));
+  const rows = entries
+    .map((entry) => {
+      const service =
+        entry.mode === "online" && !entry.paused
+          ? live.get(entry.id)
+          : undefined;
+      const available = !!service && !service.soldOut;
+      const date = service?.firstDate;
+      const dateText = date
+        ? shortDateLabel.format(asDate(date)) + " at " + service?.firstTime
+        : entry.startsAt
+          ? new Date(entry.startsAt).toLocaleString("en-GB", {
+              dateStyle: "medium",
+              timeStyle: "short",
+              timeZone: "Europe/London",
+            })
+          : "";
+      const status = entry.paused
+        ? entry.notice || "Currently unavailable"
+        : entry.mode === "request"
+          ? "Available on request"
+          : entry.mode === "information"
+            ? "Information only"
+            : failed
+              ? ""
+              : service?.soldOut
+                ? "Sold out"
+                : available
+                  ? ""
+                  : entry.startsAt
+                    ? "Booking not yet available"
+                    : "No dates available";
+      const row = document.createElement("div");
+      row.className = "booking-service";
+      row.dataset.offer = entry.id;
+      const input = document.createElement("input");
+      input.type = "radio";
+      input.name = "service";
+      input.value = entry.id;
+      input.required = available;
+      input.disabled = !available;
+      input.id = "offer-" + entry.group + "-" + entry.id;
+      const name = document.createElement("div");
+      name.className = "booking-service-name";
+      const label = document.createElement("label");
+      label.htmlFor = input.id;
+      const title = document.createElement("strong");
+      title.textContent = entry.name;
+      const details = document.createElement("span");
+      const duration = service?.minutes ?? entry.minutes;
+      details.textContent = [
+        entry.group === "events" ? dateText : "",
+        duration ? formatSampleDuration(duration) : "",
+        !available && entry.price
+          ? "From " + formatBookingPrice(Math.round(entry.price * 100))
+          : "",
+        status,
+        service?.note,
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      if (available) {
+        const price = document.createElement("span");
+        price.dataset.bookingSessionPrice = entry.id;
+        details.append(price);
+      }
+      label.append(title, details);
+      name.append(label);
+      function link(text: string, path: string) {
+        const a = document.createElement("a");
+        a.href = sitePath(path);
+        a.textContent = text;
+        a.setAttribute("aria-label", text + " — " + entry.name);
+        name.append(a);
+      }
+      link(
+        "View details",
+        "/" +
+          (entry.group === "events" ? "events" : "sessions") +
+          "/" +
+          entry.id +
+          "/",
+      );
+      if (entry.mode === "request" && !entry.paused)
+        link("Contact us", "/visit/#contact");
+      row.append(input, name);
+      return { row, available, entry };
+    })
+    .sort((a, b) => Number(b.available) - Number(a.available));
+  container.replaceChildren();
+  for (const { id, label } of sessionGroups) {
+    const choices = rows.filter(({ entry }) => entry.group === id);
+    if (!choices.length) continue;
     const group = document.createElement("fieldset");
     group.className = "booking-service-group";
     const legend = document.createElement("legend");
     legend.textContent = label;
-    group.append(legend);
-    for (const service of choices) {
-      const row = document.createElement("label");
-      row.className = "booking-service";
-      const input = document.createElement("input");
-      input.type = "radio";
-      input.name = "service";
-      input.value = service.id;
-      input.required = true;
-      input.disabled = service.soldOut === true;
-
-      const name = document.createElement("span");
-      name.className = "booking-service-name";
-      const title = document.createElement("strong");
-      title.textContent = service.name;
-      const details = document.createElement("span");
-      details.textContent = formatSampleDuration(service.minutes);
-      const price = document.createElement("span");
-      price.dataset.bookingSessionPrice = service.id;
-      price.hidden = !service.soldOut;
-      if (service.soldOut) price.textContent = " · Sold out";
-      details.append(price);
-      if (service.note) details.append(` · ${service.note}`);
-      name.append(title, details);
-      row.append(input, name);
-      group.append(row);
-    }
-    return [group];
-  });
-  container.replaceChildren(...groups);
+    group.append(legend, ...choices.map(({ row }) => row));
+    container.append(group);
+  }
 }
-
 function initialiseBooking(form: HTMLFormElement) {
   let services: Service[] = JSON.parse(form.dataset.services ?? "[]");
   const api = form.dataset.api;
@@ -254,6 +323,7 @@ function initialiseBooking(form: HTMLFormElement) {
     service: string,
     count: number,
     signal: AbortSignal,
+    includeSoldOut = false,
   ) {
     if (!api) throw new Error("Missing booking API");
     const url = new URL(api);
@@ -261,6 +331,7 @@ function initialiseBooking(form: HTMLFormElement) {
       service,
       guests: String(count),
     }).toString();
+    if (includeSoldOut) url.searchParams.set("includeSoldOut", "1");
     const response = await fetch(url, { signal, cache: "no-store" });
     if (response.status === 404) return null;
     if (!response.ok) throw new Error("Availability request failed");
@@ -362,11 +433,17 @@ function initialiseBooking(form: HTMLFormElement) {
         input.name = "time";
         input.value = slot.id;
         input.checked = selectedSlot === slot.id;
-        input.disabled = refreshingTimes;
+        const soldOut =
+          (slot.maxGuests ?? slot.remaining) < (service?.minGuests ?? 1);
+        input.disabled = refreshingTimes || soldOut;
         const remaining = document.createElement("span");
         remaining.className = "booking-time-remaining";
         remaining.hidden = refreshingTimes;
-        if (service?.fixedGroup || service?.bookingMode === "appointment") {
+        if (soldOut) remaining.textContent = "Sold out";
+        else if (
+          service?.fixedGroup ||
+          service?.bookingMode === "appointment"
+        ) {
           remaining.textContent = "1 booking left";
         } else if ((service?.peoplePerTicket ?? 1) > 1) {
           const units = Math.floor(
@@ -386,14 +463,13 @@ function initialiseBooking(form: HTMLFormElement) {
         return label;
       }),
     );
-    const count = candidates.length;
-    renderTimeCaption(count);
+    renderTimeCaption();
     if (active === "time") next.disabled = refreshingTimes || !pricedSlot;
     renderSummary();
 
     if (
       direction !== undefined &&
-      count &&
+      candidates.length &&
       !refreshingTimes &&
       !window.matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
@@ -410,7 +486,8 @@ function initialiseBooking(form: HTMLFormElement) {
     }
   }
 
-  function renderTimeCaption(count: number) {
+  function renderTimeCaption() {
+    const count = times.querySelectorAll("input:enabled").length;
     const date = selectedDay ? shortDateLabel.format(asDate(selectedDay)) : "";
     const heading = date
       ? `Times for ${date}`
@@ -500,10 +577,15 @@ function initialiseBooking(form: HTMLFormElement) {
         service.id,
         service.minGuests,
         controller.signal,
+        true,
       );
       if (controller.signal.aborted) return;
       slots = result ?? [];
-      const restored = slots.find(({ id }) => id === previousSlot);
+      const restored = slots.find(
+        (slot) =>
+          slot.id === previousSlot &&
+          (slot.maxGuests ?? slot.remaining) >= service.minGuests,
+      );
       const first = restored ?? slots[0];
       selectedDay = slots.some(({ date }) => date === previousDay)
         ? previousDay
@@ -552,7 +634,8 @@ function initialiseBooking(form: HTMLFormElement) {
   }
 
   function renderSummary() {
-    const service = currentService();
+    const service =
+      active === "payment" ? selection?.service : currentService();
     const committed =
       selection?.service.id === service?.id ? selection : undefined;
     const slot =
@@ -660,6 +743,7 @@ function initialiseBooking(form: HTMLFormElement) {
 
   function edit(step: Step) {
     show(step);
+    if (step === "session") void loadCatalog(false);
     if (step === "time")
       void loadAvailability(selection?.slot, selection?.guests);
   }
@@ -848,7 +932,7 @@ function initialiseBooking(form: HTMLFormElement) {
         count > Number(guests.value)
           ? `Guest count adjusted to ${guests.value} for this time.`
           : "";
-      renderTimeCaption(times.childElementCount);
+      renderTimeCaption();
       void updateSlotPrice(service, slot);
     }
   });
@@ -919,17 +1003,22 @@ function initialiseBooking(form: HTMLFormElement) {
         quotedTotal = undefined;
         requestFingerprint = "";
         submitError.hidden = true;
-        if (pickAnotherTime && selection) {
-          setGuests(selection.service, selection.guests);
+        const previous = pickAnotherTime ? selection : undefined;
+        form.reset();
+        selection = undefined;
+        show("session");
+        void loadCatalog(false).then(() => {
+          if (!previous) return;
+          const input = form.querySelector<HTMLInputElement>(
+            `input[name="service"][value="${CSS.escape(previous.service.id)}"]`,
+          );
+          if (!input || input.disabled) return;
+          input.checked = true;
+          setGuests(previous.service, previous.guests);
           get("[data-booking-picked-service]").textContent =
-            selection.service.name;
+            previous.service.name;
           edit("time");
-        } else {
-          form.reset();
-          selection = undefined;
-          show("session");
-          void loadCatalog();
-        }
+        });
         break;
       }
     }
@@ -968,9 +1057,6 @@ function initialiseBooking(form: HTMLFormElement) {
         const { status, visit } = result;
         const service = services.find(({ id }) => id === visit.service);
         if (service) {
-          get<HTMLInputElement>(
-            `input[name="service"][value="${CSS.escape(service.id)}"]`,
-          ).checked = true;
           selection = {
             service,
             guests: visit.guests,
@@ -1187,89 +1273,111 @@ function initialiseBooking(form: HTMLFormElement) {
     }
   });
 
-  async function loadCatalog() {
+  const entries: CatalogEntry[] = JSON.parse(form.dataset.entries ?? "[]");
+  const defaults = services;
+  let loading = false;
+  async function loadCatalog(initial = true) {
+    if (loading) return;
+    loading = true;
     const catalog = get<HTMLElement>("[data-booking-catalog]");
     const status = get<HTMLElement>("[data-booking-catalog-status]");
-    catalog.hidden = Boolean(api);
-    next.disabled = Boolean(api);
-    if (api) {
-      status.hidden = false;
-      status.textContent = "Checking sessions…";
-      try {
-        const url = new URL(api);
-        url.search = new URLSearchParams({ action: "catalog" }).toString();
-        const response = await fetch(url, {
-          cache: "no-store",
-          signal: AbortSignal.timeout(20000),
-        });
-        // The separate demo backend has no catalog endpoint.
-        if (response.status !== 422) {
-          if (!response.ok) throw new Error("Booking catalog unavailable");
-          const result: unknown = await response.json();
-          if (!result || typeof result !== "object" || !("mode" in result)) {
-            throw new Error("Invalid booking catalog");
-          }
-          if (result.mode === "dated") {
-            if (
-              !("services" in result) ||
-              !Array.isArray(result.services) ||
-              !result.services.every(isDatedService)
-            ) {
-              throw new Error("Invalid ticketed sessions");
-            }
-            services = result.services;
-            renderCatalog(catalog, services);
-          } else if (result.mode !== "legacy") {
-            throw new Error("Unknown booking catalog mode");
-          }
-        }
-        status.hidden = true;
-      } catch {
-        status.textContent =
-          "Sessions are temporarily unavailable. Reload the page to try again.";
-        return;
+    const params = new URLSearchParams(location.search);
+    const requested = initial ? params.get("session") : currentService()?.id;
+    next.disabled = true;
+    catalog.inert = true;
+    status.hidden = false;
+    status.textContent = "Checking sessions…";
+    let failed = false;
+    try {
+      if (!api) throw Error();
+      const url = new URL(api);
+      url.searchParams.set("action", "catalog");
+      const response = await fetch(url, {
+        cache: "no-store",
+        signal: AbortSignal.timeout(20000),
+      });
+      if (response.status === 422) services = defaults;
+      else {
+        if (!response.ok) throw Error();
+        const data = await response.json();
+        if (data?.mode === "legacy") services = defaults;
+        else if (
+          data?.mode === "dated" &&
+          Array.isArray(data.services) &&
+          data.services.every(isDatedService)
+        )
+          services = data.services;
+        else throw Error();
       }
+    } catch {
+      failed = true;
+      services = [];
     }
-    catalog.hidden = false;
-    const requested = new URLSearchParams(window.location.search).get(
-      "session",
+    loading = false;
+    catalog.inert = false;
+    const visible = entries.filter(
+      (entry) =>
+        !entry.startsAt ||
+        Date.parse(entry.startsAt) >= Date.now() ||
+        services.some((s) => s.id === entry.id && s.group === "events"),
     );
-    for (const input of catalog.querySelectorAll<HTMLInputElement>(
-      'input[name="service"]',
-    )) {
-      input.checked = !input.disabled && input.value === requested;
-    }
-    if (!services.length) {
-      status.textContent = "No sessions are currently available.";
-      status.hidden = false;
-    }
+    services = services.filter((service) =>
+      visible.some(
+        (e) => e.id === service.id && e.mode === "online" && !e.paused,
+      ),
+    );
+    renderCatalog(catalog, visible, services, failed);
+    catalog.hidden = false;
+    status.hidden = false;
+    if (failed) {
+      status.textContent = "We couldn’t check availability. Please try again. ";
+      const retry = document.createElement("button");
+      retry.type = "button";
+      retry.textContent = "Try again";
+      retry.onclick = () => void loadCatalog(initial);
+      status.append(retry);
+    } else if (!services.some((s) => !s.soldOut)) {
+      status.textContent =
+        "No dates are currently available. You can still explore our sessions and events or get in touch with us.";
+    } else status.hidden = true;
+    const target = Array.from(
+      catalog.querySelectorAll<HTMLInputElement>('input[name="service"]'),
+    ).find((input) => input.value === requested);
+    if (target && !target.disabled) target.checked = true;
     show("session", false);
-    if (requested && currentService()?.id === requested) {
-      linkedSlot = new URLSearchParams(location.search).get("slot") ?? "";
-      if (linkedSlot) {
-        get("[data-booking-picked-service]").textContent =
-          currentService()!.name;
-        edit("time");
-      }
-    } else if (requested && services.length) {
+    if (initial && target?.disabled) {
+      const row = target.closest<HTMLElement>(".booking-service")!;
+      row.tabIndex = -1;
+      row.focus({ preventScroll: true });
+      row.scrollIntoView({ block: "center" });
+    } else if (initial && target?.checked && params.get("slot")) {
+      linkedSlot = params.get("slot")!;
+      edit("time");
+    } else if (initial && requested && !target && !failed && services.length) {
       status.textContent =
         "The selected session is unavailable. Choose another option.";
       status.hidden = false;
     }
-    if (api) {
-      void Promise.allSettled(
-        services
-          .filter(({ soldOut }) => !soldOut)
-          .map((service) =>
-            loadSessionPrice(
-              service,
-              get<HTMLElement>(`[data-booking-session-price="${service.id}"]`),
-            ),
+    void Promise.allSettled(
+      services
+        .filter((s) => !s.soldOut)
+        .map((s) =>
+          loadSessionPrice(
+            s,
+            get<HTMLElement>(`[data-booking-session-price="${s.id}"]`),
           ),
-      );
-    }
+        ),
+    );
   }
-
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden || saving || paymentReturn) return;
+    if (active === "session") void loadCatalog(false);
+    if (active === "time" && !refreshingTimes)
+      void loadAvailability(
+        slots.find((s) => s.id === selectedSlot),
+        Number(guests.value),
+      );
+  });
   form.inert = false;
   if (paymentReturn && api) {
     show("payment");

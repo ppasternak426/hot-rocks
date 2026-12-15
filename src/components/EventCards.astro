@@ -13,16 +13,29 @@ const now = Date.now();
 ---
 
 <ul class="feature-grid" role="list">
-  {events.map(({ slug, title, shortDescription, startsAt, image }) => (
-    <FeatureCard
-      href={sitePath(`/events/${slug}/`)}
-      headingId={`event-card-${slug}`}
-      title={title}
-      description={shortDescription}
-      image={image}
-    >
-      <time datetime={startsAt}>{formatEventDate(startsAt)}</time>
-      {showPastStatus && Date.parse(startsAt) < now && <span>Past event</span>}
-    </FeatureCard>
-  ))}
+  {events.map(
+    ({ slug, title, shortDescription, salesMode, startsAt, image }) => (
+      <FeatureCard
+        href={sitePath(`/events/${slug}/`)}
+        headingId={`event-card-${slug}`}
+        title={title}
+        description={shortDescription}
+        image={image}
+      >
+        <time
+          data-event-date={salesMode === "online" ? slug : undefined}
+          datetime={startsAt}
+        >
+          {formatEventDate(startsAt)}
+        </time>
+        {showPastStatus && startsAt && Date.parse(startsAt) < now && (
+          <span data-past-event>Past event</span>
+        )}
+      </FeatureCard>
+    ),
+  )}
 </ul>
+
+<script>
+  import "../scripts/event-dates";
+</script>

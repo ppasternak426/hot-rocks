@@ -751,3 +751,24 @@ button.booking-progress-entry:focus-visible {
   background: var(--espresso);
   color: var(--milk);
 }
+
+.booking-service:has(input:disabled) {
+  cursor: default;
+  background: color-mix(in srgb, currentColor 3%, transparent);
+}
+.booking-service-name label {
+  display: grid;
+  cursor: inherit;
+}
+.booking-service-name a,
+[data-booking-catalog-status] button {
+  display: inline-block;
+  text-decoration: underline;
+  margin-inline-end: 1rem;
+  padding-block: 0.35rem;
+  cursor: pointer;
+}
+.booking-service:focus {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
