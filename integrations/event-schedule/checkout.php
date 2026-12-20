@@ -27,9 +27,8 @@ function validBookingAttempt(mixed $attempt): bool
 function previewStripe(): StripeClient
 {
     $key = (string) config('services.stripe_platform.secret');
-    if ((!str_starts_with($key, 'sk_test_') && !str_starts_with($key, 'rk_test_'))
-        || !str_starts_with((string) config('services.stripe_platform.webhook_secret'), 'whsec_')) {
-        throw new RuntimeException('The Stripe sandbox and webhook must be configured');
+    if (!validStripeSettings($key, (string) config('services.stripe_platform.webhook_secret'), liveSettings() !== null)) {
+        throw new RuntimeException('Check payment mode and webhook configuration');
     }
 
     return new StripeClient($key);

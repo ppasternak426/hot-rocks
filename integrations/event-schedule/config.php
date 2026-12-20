@@ -1,9 +1,11 @@
 <?php
 declare(strict_types=1);
 
+require_once __DIR__.'/activation.php';
+
 const PREVIEW_ORIGIN = 'https://tender-palegoldenrod-porcupine-90.hostingersite.com';
 define('PREVIEW_ORIGINS', defined('HOT_ROCKS_FINAL_SCHEDULE')
-    ? ['https://preview.thehotrockssauna.co.uk']
+    ? [liveSettings() !== null ? 'https://thehotrockssauna.co.uk' : 'https://preview.thehotrockssauna.co.uk']
     : [PREVIEW_ORIGIN, 'https://preview.thehotrockssauna.co.uk']);
 define('PREVIEW_HOST', defined('HOT_ROCKS_FINAL_SCHEDULE')
     ? 'schedule.thehotrockssauna.co.uk'

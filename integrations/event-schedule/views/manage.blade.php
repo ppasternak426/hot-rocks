@@ -139,9 +139,36 @@
                                     </button>
                                 </form>
                             </div>
+                            @php($reservations = $manual->get($event->id, collect()))
+                            @php($blocks = $reservations->where('payment', 'block'))
+                            <details>
+                                <summary>Reserve places @if($blocks->isNotEmpty()) · {{ $blocks->sum('guests') }} reserved @endif</summary>
+                                <p>For guests booked elsewhere. These places count towards shared capacity until released. No payment or email.</p>
+                                @foreach ($blocks as $block)
+                                    <form method="post" class="actions" action="{{ route('hot-rocks.manage.update') }}">
+                                        @csrf
+                                        <input type="hidden" name="date" value="{{ $date }}">
+                                        <input type="hidden" name="event" value="{{ $event->id }}">
+                                        <input type="hidden" name="reference" value="{{ $block->reference }}">
+                                        <span style="overflow-wrap:anywhere">{{ $block->guests }} {{ (int) $block->guests === 1 ? 'guest' : 'guests' }} {{ $block->name }}</span>
+                                        <button name="action" value="release">Release places</button>
+                                    </form>
+                                @endforeach
+                                <form method="post" action="{{ route('hot-rocks.manage.update') }}">
+                                    @csrf
+                                    <input type="hidden" name="date" value="{{ $date }}">
+                                    <input type="hidden" name="event" value="{{ $event->id }}">
+                                    <input type="hidden" name="reference" value="{{ Illuminate\Support\Str::uuid() }}">
+                                    <div class="fields">
+                                        <label>Guests <input type="number" name="guests" min="1" max="500" required></label>
+                                        <label>Reference (optional) <input name="label" maxlength="80" placeholder="Excel row"></label>
+                                    </div>
+                                    <button name="action" value="block">Reserve places</button>
+                                </form>
+                            </details>
                             <details>
                                 <summary>Manual bookings</summary>
-                                @foreach ($manual->get($event->id, []) as $reservation)
+                                @foreach ($reservations->where('payment', '!=', 'block') as $reservation)
                                     <form method="post" class="actions" action="{{ route('hot-rocks.manage.update') }}">
                                         @csrf
                                         <input type="hidden" name="date" value="{{ $date }}">

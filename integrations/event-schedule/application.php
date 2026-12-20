@@ -14,7 +14,16 @@ function eventScheduleApp(): void
     require_once $root.'/vendor/autoload.php';
     $app = require $root.'/bootstrap/app.php';
     $app->make(Kernel::class)->bootstrap();
-    if (defined('HOT_ROCKS_FINAL_SCHEDULE') && is_file(__DIR__.'/sandbox.php')) {
+    if (($live = liveSettings()) !== null) {
+        if (parse_url((string) config('app.url'), PHP_URL_HOST) !== PREVIEW_HOST
+            || !validStripeSettings($live['secret'] ?? '', $live['webhook_secret'] ?? '', true)) {
+            throw new RuntimeException('Invalid production payment settings');
+        }
+        config([
+            'services.stripe_platform.secret' => $live['secret'],
+            'services.stripe_platform.webhook_secret' => $live['webhook_secret'],
+        ]);
+    } elseif (defined('HOT_ROCKS_FINAL_SCHEDULE') && is_file(__DIR__.'/sandbox.php')) {
         $sandbox = require __DIR__.'/sandbox.php';
         config([
             'services.stripe_platform.secret' => $sandbox['secret'],

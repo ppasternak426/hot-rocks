@@ -424,7 +424,7 @@ try {
             : startPreviewCheckout($booking, $guests, $slot, $name, $email, $attempt, $amount, $origin);
         sendJson($result, $status);
     }
-    if ($action !== 'reserve' || !$booking['legacy']) {
+    if ($final || $action !== 'reserve' || !$booking['legacy']) {
         sendJson(['error' => 'Invalid booking action.'], 422);
     }
 

@@ -23,14 +23,14 @@ foreach ($pending as $attempt) {
         finalPaymentStatus($attempt);
     } catch (Throwable $error) {
         $errors++;
-        error_log('Hot Rocks final sandbox reconciliation: '.$error::class.' for '.$attempt);
+        error_log('Hot Rocks final reconciliation: '.$error::class.' for '.$attempt);
     }
 }
 
 require_once __DIR__.'/dated-inventory.php';
 require_once __DIR__.'/preview-messages.php';
 if (datedInventoryEnabled()) {
-    logPreviewMessages();
+    processBookingMessages();
 }
 
 exit($errors > 0 ? 1 : 0);

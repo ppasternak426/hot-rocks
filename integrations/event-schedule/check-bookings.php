@@ -14,6 +14,22 @@ function verifyBookingRule(bool $condition, string $rule): void
         throw new RuntimeException($rule);
     }
 }
+verifyBookingRule(validStripeSettings('rk_test_example', 'whsec_example', false), 'sandbox credentials');
+verifyBookingRule(!validStripeSettings('rk_test_example', 'whsec_example', true), 'reject test credentials in live');
+verifyBookingRule(!validStripeSettings('sk_live_example', 'whsec_example', false), 'reject live credentials in sandbox');
+verifyBookingRule(!validStripeSettings('rk_live_example', '', true), 'require signing secret');
+$settings = ['sales_open' => false, 'secret' => 'example'];
+$smtp = ['host' => 'example.invalid'];
+verifyBookingRule(!liveApproved($settings, $smtp), 'no automatic approval');
+$settings['verified_digest'] = activationDigest($settings, $smtp);
+$settings['sales_open'] = true;
+verifyBookingRule(liveApproved($settings, $smtp), 'explicit activation');
+verifyBookingRule(!liveApproved($settings, ['host' => 'changed']), 'mail change invalidates approval');
+$settings['secret'] = 'changed';
+verifyBookingRule(!liveApproved($settings, $smtp), 'key change invalidates approval');
+verifyBookingRule(finalTicketsPerOrder(['fixedGroup' => true], 6) === 1, 'private group block');
+verifyBookingRule(finalTicketsPerOrder(['peoplePerTicket' => 2], 2) === 1, 'two-person block');
+verifyBookingRule(15 - peakBookedPlaces([0 => 2, 7200 => -2], 3600, 60) === 13, 'Excel guests on overlapping start');
 $weekend = defaultWeekendTemplate();
 verifyBookingRule(count($weekend) === 31, 'weekend size');
 verifyBookingRule(peakBookedPlaces([0=>6,3600=>-2,7200=>-4], 0, 120) === 6, 'peak');

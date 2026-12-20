@@ -1,5 +1,5 @@
 #!/bin/bash
-# Existing Hostinger cron entry. Only reconcile sandbox holds and log preview messages.
+# Existing Hostinger cron entry. Reconcile holds and process messages under one worker lock.
 set -euo pipefail
 cd "$(dirname "$0")"
 test "$(basename "$PWD")" = schedule.thehotrockssauna.co.uk

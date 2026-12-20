@@ -46,7 +46,7 @@ On 1 December 2026, the bundled Studio was redeployed through the site’s File 
 
 ### Current setup following the clean install on 14 December 2026
 
-Use the [owner guide](owner-bookings.pdf) and [verification report](booking-verification.md). The dedicated site runs Event Schedule v1.0.149 with a private adapter. The owner starts at [Manage bookings](https://schedule.thehotrockssauna.co.uk/manage-bookings). The calendar was deliberately left empty. Use Standard Weekend for 31 single starts. The retired recurring setup and the separate aquatic sandbox are historical only.
+Use the [calendar and Excel instructions](owner-calendar.md), the [earlier owner guide](owner-bookings.pdf) and [verification report](booking-verification.md). The dedicated site runs Event Schedule v1.0.149 with a private adapter. The owner starts at [Manage bookings](https://schedule.thehotrockssauna.co.uk/manage-bookings). The calendar was deliberately left empty. Use Standard Weekend for 31 single starts. The retired recurring setup and the separate aquatic sandbox are historical only.
 
 - Sanity project `mdwbejwr`, dataset `production`. Use one `saunaSession` or `event` per offer. Only published documents with `salesMode == "online"` supply dated inventory. The integration uses a unique, stable slug across both document types. Keep the resource, pricing unit and capacity mode stable after creating starts. Changes to the defaults leave existing prices, quantities and saved weekend templates intact. The template is stored in `hot_rocks_dated_settings`.
 - The authoritative content source for bookings is the published GROQ query in `dated-types.php`. The six legacy `ticketedSessionType` documents are unused. The owner never needs to create one. The one-time command `bun run sanity exec seed-bookings.ts --with-user-token` ran in `studio/`. It created two resources, booking settings and added online offers to seven sessions. Avoid rerunning during normal maintenance. A legacy schema and the Studio-managed schema disagreed in the Sanity connector. Verify schema selection before making future connector writes.
@@ -104,3 +104,36 @@ For existing listings, adding dates needs no rebuild. Deploy the updated Event S
 Choose **Information only** for a description without sales or enquiry actions, **By request** for enquiries, or **Book online** for ticketed inventory. Only online offers need sales settings. Session category and duration are optional for non-online listings. **Hide from booking page** is independent of availability. Whisking It Up and Traditional Pirts are information-only and hidden on `/book`. Their session pages remain published.
 
 The active catalogue ignores historical `bookingDemo` values. They are retained as hidden read-only data. The older non-dated PHP fallback is outside this migration. Keep dated inventory enabled.
+
+## Schedule production activation
+
+**20 December 2026 · local changes only, unverified on Hostinger.** Follow the [launch checklist](production-launch.md). The earlier sandbox notes describe the last documented deployment. Deploy the adapter, views, worker and both public wrappers together. Verify the actual installed versions before entering customer data. No database reset or migration is required for place blocks.
+
+### Reserving places from Excel
+
+In Manage bookings choose **Date → View date** and find the service and UK start time. Expand **Reserve places**, enter guests and optionally an Excel row reference, then press **Reserve places** once. Check the reserved count and overlapping availability. Use **Release places** on the corresponding row to undo it. A reference is checked for duplicates within that start while active. Use one entry per party. Existing group-size and ticket rules apply. A closed start can be prepared before reopening.
+
+Blocks use the existing manual inventory table with payment type `block`, zero amount and no customer or email. They persist without automatic expiry. They do not appear in the manual payment list. Do not reduce ticket supply as well. If a quantity was already reduced, close sales on affected starts while restoring original supply and entering blocks. Check capacity before reopening.
+
+### Private configuration and verification
+
+1. Rehearse in sandbox and finish all open test checkouts. Use isolated production data. Verify the target database, worker lock and dated inventory. Never switch modes on a database with unsettled attempts. Configure Laravel's named authenticated SMTP mailer with TLS, the business sender and working credentials. Keep native Schedule delivery suppressed. Only the adapter's worker uses the named SMTP transport for customer messages. Confirm the installed framework supports the transport in a private rehearsal.
+2. Keep the existing private sandbox.php for isolated testing only. For live preparation create **hot-rocks-live.json** in the parent of the private adapter directory, beside public_html, readable only by the service account. Its presence selects the production origin and live mode. Use the following shape with real values entered directly in private storage. Do not place this file under public_html or commit it.
+
+```json
+{
+  "account": "acct_REPLACE",
+  "endpoint": "we_REPLACE",
+  "database": "REPLACE",
+  "secret": "rk_live_REPLACE",
+  "webhook_secret": "whsec_REPLACE",
+  "from": "replace@example.invalid",
+  "verified_digest": "",
+  "sales_open": false
+}
+```
+
+3. Confirm the restricted key permits account and webhook endpoint reads as well as required Checkout Sessions and PaymentIntents operations. From the private adapter folder run `php check-activation.php OPERATOR_EMAIL` with an authorised test inbox. This reads the Stripe account and endpoint configuration, checks the database and sends a delivery check. It makes no payment. Confirm receipt, check the exact signing secret independently in Stripe and verify the worker. Stripe endpoint metadata alone cannot verify the signing secret. Verify payment capture, webhooks and email in sandbox before switching. Test refunds separately before go-live.
+4. Only after verification copy the printed digest into `verified_digest` privately. This enables worker messages for live records, even with new sales paused. No test bookings or blocks should get email. The worker retries failed deliveries on later runs. Check logs and inboxes for duplicates if SMTP accepted a message before the history insert failed. The existing hot_rocks_preview_mail table stores delivery history.
+5. Keep `sales_open` false until explicit launch approval. Set true atomically when ready. Changes to credentials, SMTP or other bound settings require fresh verification. To pause, set only `sales_open` to false. Keep the file, webhook and worker in place to settle existing reservations. Removing the file selects the preview origin and sandbox mode.
+6. Before release, lint all adapter PHP with PHP 8.3, run `php check-bookings.php`, render the Blade forms on desktop and mobile and exercise reserve, duplicate reference, group capacity, overlapping starts, close, reopen and release. Verify that a block generates neither a sale nor a message. Rehearse invalid keys, wrong Stripe mode, unapproved SMTP settings, paused sales and checkout return handling.

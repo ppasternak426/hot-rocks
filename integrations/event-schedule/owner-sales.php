@@ -8,23 +8,27 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 // Called inside the same schedule lock as online checkout.
-function addOwnerBooking(Request $request, Event $event, CarbonImmutable $day): string
+function addOwnerBooking(Request $request, Event $event, CarbonImmutable $day, bool $block = false): string
 {
-    $input = $request->validate([
+    $input = $request->validate($block ? [
+        'label' => ['nullable','string','max:80'],
+        'guests' => ['required','integer','between:1,500'],
+        'reference' => ['required','uuid'],
+    ] : [
         'name' => ['required','string','max:100'],
         'email' => ['required','email','max:200'],
         'guests' => ['required','integer','between:1,500'],
         'payment' => ['required','in:cash,transfer,on-site'],
         'reference' => ['required','uuid'],
     ]);
-    $reference = 'manual-'.$input['reference'];
+    $reference = ($block ? 'block-' : (liveSettings() === null ? 'manual-' : 'live-manual-')).$input['reference'];
     if (DB::table('hot_rocks_manual')->where('reference', $reference)->exists()) {
         return 'Booking already recorded.';
     }
     $guests = (int) $input['guests'];
     $type = datedBookingSource($event->dated_service);
     $start = $event->getStartDateTime(null, true, BOOKING_TIMEZONE);
-    if (!$type || $event->dated_closed || $event->is_cancelled || $event->is_draft || $start->isPast()
+    if (!$type || (!$block && $event->dated_closed) || $event->is_cancelled || $event->is_draft || $start->isPast()
         || $type['peoplePerTicket'] !== (int) $event->dated_people || $type['fixedGroup'] !== (bool) $event->dated_fixed
         || $type['resource'] !== $event->dated_resource || $type['capacityMode'] !== $event->dated_mode
         || $guests < $type['min'] || $guests > $type['max'] || $guests % $type['peoplePerTicket']) {
@@ -36,13 +40,22 @@ function addOwnerBooking(Request $request, Event $event, CarbonImmutable $day): 
     if ($remaining < $quantity * $type['peoplePerTicket'] || ($ticket->max_per_order && $quantity > $ticket->max_per_order)) {
         throw ValidationException::withMessages(['guests' => 'Too few places remain for this booking.']);
     }
+    // A block occupies inventory like a manual order, without a customer or a balance.
+    if ($block) {
+        $label = trim($input['label'] ?? '');
+        if ($label !== '' && DB::table('hot_rocks_manual')->where('event_id', $event->id)
+            ->where('payment', 'block')->where('cancelled', false)->where('name', $label)->exists()) {
+            throw ValidationException::withMessages(['label' => 'This reference already reserves places on this session.']);
+        }
+        $input += ['name' => $label, 'email' => '', 'payment' => 'block'];
+    }
     DB::table('hot_rocks_manual')->insert([
         'reference' => $reference, 'event_id' => $event->id, 'name' => $input['name'],
         'email' => $input['email'], 'guests' => $guests, 'quantity' => $quantity,
-        'payment' => $input['payment'], 'amount' => (int) round($ticket->price * 100) * $quantity,
-        'paid' => $input['payment'] !== 'on-site', 'cancelled' => false,
+        'payment' => $input['payment'], 'amount' => $block ? 0 : (int) round($ticket->price * 100) * $quantity,
+        'paid' => !$block && $input['payment'] !== 'on-site', 'cancelled' => false,
     ]);
-    return 'Manual booking recorded.';
+    return $block ? 'Places reserved. No payment or email.' : 'Manual booking recorded.';
 }
 
 function createOwnerDiscount(Request $request): string

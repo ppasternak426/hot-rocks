@@ -157,7 +157,7 @@ function updateManageBookings(Request $request)
 {
     abort_unless(canManageDatedBookings($request->user()), 403);
     abort_unless(datedInventoryEnabled(), 503);
-    $action = $request->validate(['action' => ['required', 'in:manual,received,cancel-manual,remove,discount,weekend,create,close-date,open-date,close-weekend,open-weekend,edit,visibility,template-save,template-remove,copy-template,default-template']])['action'];
+    $action = $request->validate(['action' => ['required', 'in:block,release,manual,received,cancel-manual,remove,discount,weekend,create,close-date,open-date,close-weekend,open-weekend,edit,visibility,template-save,template-remove,copy-template,default-template']])['action'];
     $day = manageDate('date', $request->input('date'));
     // Read Sanity before the lock so a network timeout cannot hold up checkout.
     datedTicketTypes();
@@ -248,15 +248,19 @@ function updateManageBookings(Request $request)
 
             $id = $request->validate(['event' => ['required', 'integer']])['event'];
             $event = $events->where('events.id', $id)->firstOrFail();
-            if ($action === 'manual') {
-                return addOwnerBooking($request, $event, $day);
+            if ($action === 'manual' || $action === 'block') {
+                return addOwnerBooking($request, $event, $day, $action === 'block');
             }
-            if (in_array($action, ['received','cancel-manual'], true)) {
+            if (in_array($action, ['received','cancel-manual','release'], true)) {
                 $reference = $request->validate(['reference' => ['required','string']])['reference'];
                 $reservation = DB::table('hot_rocks_manual')->where('reference', $reference)
                     ->where('event_id', $id)->where('cancelled', false);
+                $reservation->where('payment', $action === 'release' ? '=' : '!=', 'block');
                 abort_unless($reservation->exists(), 404);
                 $reservation->update([$action === 'received' ? 'paid' : 'cancelled' => true]);
+                if ($action === 'release') {
+                    return 'Places released.';
+                }
                 return $action === 'received' ? 'Payment recorded.' : 'Booking cancelled. No refund was issued.';
             }
             if ($action === 'remove') {

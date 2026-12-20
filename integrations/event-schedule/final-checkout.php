@@ -21,13 +21,20 @@ function finalCheckoutLock(string $attempt)
 
 function finalCheckoutRecord(string $attempt): ?object
 {
-    return DB::table(FINAL_CHECKOUT_TABLE)->where('attempt', $attempt)->first();
+    $record = DB::table(FINAL_CHECKOUT_TABLE)->where('attempt', $attempt)->first();
+    if ($record) {
+        $visit = json_decode($record->visit, true, flags: JSON_THROW_ON_ERROR);
+        if (($visit['live'] ?? false) !== (liveSettings() !== null)) {
+            throw new RuntimeException('Checkout belongs to a different payment environment');
+        }
+    }
+    return $record;
 }
 
 function verifyFinalSession(Session $session, object $record): void
 {
     $visit = json_decode($record->visit, true, flags: JSON_THROW_ON_ERROR);
-    if ($session->livemode !== false || $session->currency !== 'gbp' || $session->amount_total !== $visit['amount']
+    if ($session->livemode !== (liveSettings() !== null) || $session->currency !== 'gbp' || $session->amount_total !== $visit['amount']
         || ($session->metadata->hot_rocks_attempt ?? null) !== $record->attempt
         || ($session->metadata->hot_rocks_sale ?? null) !== UrlUtils::encodeId($record->sale_id)
         || ($record->session_id && $record->session_id !== $session->id)) {
@@ -80,6 +87,7 @@ function reserveFinalCheckout(array $booking, int $guests, string $slot, string 
             'created_at' => $created,
             'expires_at' => $end,
             'visit' => json_encode([
+                'live' => liveSettings() !== null,
                 'service' => $booking['service'], 'slot' => $slot, 'date' => $date,
                 'time' => $start->format('H:i'), 'guests' => $guests, 'amount' => $amount,
             ], JSON_THROW_ON_ERROR),
@@ -93,6 +101,7 @@ final class FinalCheckoutClosed extends RuntimeException {}
 
 function startFinalCheckout(array $booking, int $guests, string $slot, string $name, string $email, string $attempt, int $expectedAmount, string $origin, string $promo = ''): array
 {
+    requireSalesReady();
     $stripe = previewStripe();
     $parameters = [$booking['service'], $guests, $slot, $name, $email, $expectedAmount];
     if ($promo !== '') {
@@ -221,7 +230,7 @@ function reconcileFinalSession(StripeClient $stripe, object $record, Sale $sale,
         return;
     }
     $visit = json_decode($record->visit, true, flags: JSON_THROW_ON_ERROR);
-    if ($intent->livemode !== false || $intent->currency !== 'gbp' || $intent->amount !== $visit['amount'] || $intent->capture_method !== 'manual') {
+    if ($intent->livemode !== (liveSettings() !== null) || $intent->currency !== 'gbp' || $intent->amount !== $visit['amount'] || $intent->capture_method !== 'manual') {
         throw new RuntimeException('Unexpected final payment authorization');
     }
     if ($intent->status === 'requires_capture' && !$record->cancel_requested && ($completedAt ?? time()) < $record->expires_at) {
@@ -233,7 +242,7 @@ function reconcileFinalSession(StripeClient $stripe, object $record, Sale $sale,
         }
         $settled = app(SaleSettlementService::class)->settle($sale, $intent->id, $intent->amount_received / 100, 'hot_rocks_preview', onlyWhenUnpaid: true);
         if (!in_array($settled, ['paid', 'already_paid'], true)) {
-            throw new RuntimeException('Captured sandbox payment needs reconciliation: '.$settled);
+            throw new RuntimeException('Captured payment needs reconciliation: '.$settled);
         }
         finishFinalCheckout($record, $sale, 'paid');
         return;

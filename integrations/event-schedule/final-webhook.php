@@ -22,7 +22,7 @@ try {
     eventScheduleApp();
     $secret = (string) config('services.stripe_platform.webhook_secret');
     if (!str_starts_with($secret, 'whsec_')) {
-        throw new RuntimeException('Final sandbox webhook is not configured');
+        throw new RuntimeException('Final webhook is not configured');
     }
     $event = Webhook::constructEvent(
         file_get_contents('php://input', false, null, 0, 262144) ?: '',
@@ -31,7 +31,11 @@ try {
     );
     $session = $event->data->object;
     $attempt = $session->metadata->hot_rocks_attempt ?? null;
-    if ($event->livemode === false && $session instanceof Session && validBookingAttempt($attempt)) {
+    if ($event->livemode !== (liveSettings() !== null)) {
+        http_response_code(400);
+        exit;
+    }
+    if ($session instanceof Session && validBookingAttempt($attempt)) {
         if (in_array($event->type, ['checkout.session.completed', 'checkout.session.expired'], true)) {
             finalPaymentStatus($attempt, false, $session, $event->type === 'checkout.session.completed' ? $event->created : null);
         }
@@ -40,6 +44,6 @@ try {
 } catch (UnexpectedValueException | SignatureVerificationException) {
     http_response_code(400);
 } catch (Throwable $error) {
-    error_log('Hot Rocks final sandbox webhook: '.$error::class);
+    error_log('Hot Rocks final webhook: '.$error::class);
     http_response_code(503);
 }
