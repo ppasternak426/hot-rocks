@@ -147,12 +147,13 @@ function startFinalCheckout(array $booking, int $guests, string $slot, string $n
                 'success_url' => $return.'return',
                 'cancel_url' => $return.'cancel',
                 'metadata' => ['hot_rocks_attempt' => $attempt, 'hot_rocks_sale' => UrlUtils::encodeId($record->sale_id)],
-                'payment_intent_data' => ['capture_method' => 'manual'],
+                'payment_intent_data' => ['capture_method' => 'manual', 'metadata' => ['hot_rocks_attempt' => $attempt]]
+                    + (liveSettings() !== null ? ['receipt_email' => $email] : []),
                 'line_items' => [[
                     'price_data' => [
                         'currency' => 'gbp',
                         'unit_amount' => $expectedAmount,
-                        'product_data' => ['name' => $booking['label'].' (test booking)'],
+                        'product_data' => ['name' => $booking['label'].(liveSettings() === null ? ' (test booking)' : '')],
                     ],
                     'quantity' => 1,
                 ]],
@@ -290,6 +291,74 @@ function finalPaymentStatus(string $attempt, bool $cancel = false, ?Session $not
             default => 'review',
         };
 
-        return [200, ['status' => $status, 'reference' => UrlUtils::encodeId($sale->id), 'visit' => json_decode($record->visit, true, flags: JSON_THROW_ON_ERROR)]];
+        $visit = json_decode($record->visit, true, flags: JSON_THROW_ON_ERROR);
+        if (isset($visit['refund'])) {
+            $status = $visit['refund']['state'] === 'full' ? 'refunded' : 'review';
+        }
+        return [200, ['status' => $status, 'reference' => UrlUtils::encodeId($sale->id), 'visit' => $visit]];
+    });
+}
+
+// Rebuild from Stripe on every notification, including duplicates and late failures.
+// The booking remains allocated until separately cancelled by the operator.
+function finalRefundSummary(iterable $refunds, string $intent, int $total): array
+{
+    $paidBack = 0;
+    $pending = 0;
+    $failed = 0;
+    $seen = [];
+    foreach ($refunds as $refund) {
+        if ($refund->payment_intent !== $intent || $refund->currency !== 'gbp'
+            || !is_int($refund->amount) || $refund->amount <= 0 || !$refund->id) {
+            throw new RuntimeException('Unexpected Stripe refund');
+        }
+        if (isset($seen[$refund->id])) {
+            continue;
+        }
+        $seen[$refund->id] = true;
+        match ($refund->status) {
+            'succeeded' => $paidBack += $refund->amount,
+            'pending', 'requires_action' => $pending += $refund->amount,
+            'failed', 'canceled' => $failed += $refund->amount,
+            default => throw new RuntimeException('Unknown refund status'),
+        };
+    }
+    if (!$seen || $paidBack + $pending > $total) {
+        throw new RuntimeException('Inconsistent Stripe refunds');
+    }
+    $state = match (true) {
+        $paidBack === $total => 'full',
+        $pending > 0 => 'pending',
+        $failed > 0 => 'failed',
+        default => 'partial',
+    };
+    return compact('state', 'paidBack', 'pending', 'failed');
+}
+
+function syncFinalRefund(mixed $intent, mixed $hint): void
+{
+    if (!is_string($intent) || !str_starts_with($intent, 'pi_')) {
+        return;
+    }
+    $attempt = DB::table(FINAL_CHECKOUT_TABLE.' as c')->join('sales as s', 's.id', '=', 'c.sale_id')
+        ->where('s.transaction_reference', $intent)->value('c.attempt');
+    if (!$attempt) {
+        // A charge notice may race the local settlement. Ask Stripe to retry that notice.
+        if (validBookingAttempt($hint) && ($record = finalCheckoutRecord($hint)) && !$record->finished) {
+            throw new RuntimeException('Settlement pending');
+        }
+        return;
+    }
+    finalCheckoutLock($attempt)->block(5, static function () use ($attempt, $intent): void {
+        $record = finalCheckoutRecord($attempt);
+        $sale = Sale::query()->findOrFail($record->sale_id);
+        if (!$record->finished || $sale->transaction_reference !== $intent) {
+            throw new RuntimeException('Refund requires settled checkout');
+        }
+        $visit = json_decode($record->visit, true, flags: JSON_THROW_ON_ERROR);
+        $refunds = previewStripe()->refunds->all(['payment_intent' => $intent, 'limit' => 100]);
+        $visit['refund'] = finalRefundSummary($refunds->autoPagingIterator(), $intent, $visit['amount']);
+        DB::table(FINAL_CHECKOUT_TABLE)->where('attempt', $attempt)
+            ->update(['visit' => json_encode($visit, JSON_THROW_ON_ERROR)]);
     });
 }

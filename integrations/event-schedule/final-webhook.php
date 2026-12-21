@@ -35,7 +35,9 @@ try {
         http_response_code(400);
         exit;
     }
-    if ($session instanceof Session && validBookingAttempt($attempt)) {
+    if (in_array($event->type, FINAL_REFUND_EVENTS, true)) {
+        syncFinalRefund($session->payment_intent ?? null, $attempt);
+    } elseif ($session instanceof Session && validBookingAttempt($attempt)) {
         if (in_array($event->type, ['checkout.session.completed', 'checkout.session.expired'], true)) {
             finalPaymentStatus($attempt, false, $session, $event->type === 'checkout.session.completed' ? $event->created : null);
         }

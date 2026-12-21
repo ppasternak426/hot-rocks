@@ -410,14 +410,14 @@ try {
 
     $rateKey = 'hot-rocks-preview:'.hash('sha256', $_SERVER['REMOTE_ADDR'] ?? '');
     if (RateLimiter::tooManyAttempts($rateKey, 20)) {
-        sendJson(['error' => 'Too many test requests. Try again in a minute.'], 429);
+        sendJson(['error' => liveSettings() ? 'Too many requests. Try again in a minute.' : 'Too many test requests. Try again in a minute.'], 429);
     }
     RateLimiter::hit($rateKey, 60);
 
     if ($action === 'checkout') {
         $amount = $data['amount'] ?? null;
         if (!is_int($amount) || $amount < 0) {
-            sendJson(['error' => 'Invalid test checkout.'], 422);
+            sendJson(['error' => liveSettings() ? 'Invalid checkout.' : 'Invalid test checkout.'], 422);
         }
         [$status, $result] = $final
             ? startFinalCheckout($booking, $guests, $slot, $name, $email, $attempt, $amount, $origin, $promo)

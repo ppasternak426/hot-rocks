@@ -56,3 +56,34 @@ if (isset($argv[1])) {
     echo count($types)." published types verified.\n";
 }
 echo count($weekend)." template entries, capacity and promo checks passed.\n";
+
+require_once __DIR__.'/final-checkout.php';
+$endpoint = ['status' => 'disabled', 'livemode' => true, 'enabled_events' => FINAL_STRIPE_EVENTS,
+    'url' => 'https://schedule.thehotrockssauna.co.uk/hot-rocks-booking-webhook.php'];
+verifyStripeDestination($endpoint, true);
+verifyStripeDestination(['status' => 'enabled'] + $endpoint, false);
+foreach ([[], ['livemode' => false], ['enabled_events' => ['checkout.session.completed']], ['url' => 'https://example.invalid']] as $override) {
+    try {
+        verifyStripeDestination($override + $endpoint, (bool) $override);
+    } catch (RuntimeException) {
+        continue;
+    }
+    throw new RuntimeException('Invalid destination accepted');
+}
+$refund = static fn ($id, $status) => (object) ['id' => $id, 'status' => $status, 'currency' => 'gbp', 'payment_intent' => 'pi_example', 'amount' => 500];
+$summary = static fn ($items) => finalRefundSummary($items, 'pi_example', 1000);
+$a = $refund('a', 'succeeded');
+$b = $refund('b', 'succeeded');
+verifyBookingRule($summary([$a, $a])['state'] === 'partial', 'duplicate refund');
+verifyBookingRule($summary([$b, $a])['state'] === 'full', 'multiple partial refunds');
+verifyBookingRule($summary([$a, $refund('b', 'pending')])['pending'] === 500, 'pending refund');
+verifyBookingRule($summary([$refund('b', 'failed'), $a]) === ['state' => 'failed', 'paidBack' => 500, 'pending' => 0, 'failed' => 500], 'late refund failure');
+foreach ([[], [$a, $b, $refund('c', 'succeeded')], [(object) (['currency' => 'usd'] + (array) $a)], [(object) (['payment_intent' => 'pi_other'] + (array) $a)]] as $invalid) {
+    try {
+        $summary($invalid);
+    } catch (RuntimeException) {
+        continue;
+    }
+    throw new RuntimeException('Invalid refund accepted');
+}
+echo "Stripe destination and refund rules passed.\n";

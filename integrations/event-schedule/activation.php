@@ -76,3 +76,16 @@ function sendBookingMessage(array $settings, string $recipient, string $subject,
         throw new RuntimeException('SMTP did not accept the message');
     }
 }
+
+const FINAL_REFUND_EVENTS = ['charge.refunded', 'refund.created', 'refund.updated', 'refund.failed'];
+const FINAL_STRIPE_EVENTS = ['checkout.session.completed', 'checkout.session.expired', ...FINAL_REFUND_EVENTS];
+
+function verifyStripeDestination(array $endpoint, bool $allowDisabled): void
+{
+    if (($endpoint['livemode'] ?? false) !== true
+        || !in_array($endpoint['status'] ?? '', $allowDisabled ? ['enabled', 'disabled'] : ['enabled'], true)
+        || ($endpoint['url'] ?? '') !== 'https://'.PREVIEW_HOST.'/hot-rocks-booking-webhook.php'
+        || array_diff(FINAL_STRIPE_EVENTS, $endpoint['enabled_events'] ?? [])) {
+        throw new RuntimeException('Check live webhook URL, status and subscriptions');
+    }
+}

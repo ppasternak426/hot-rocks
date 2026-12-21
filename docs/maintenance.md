@@ -119,6 +119,26 @@ In Manage bookings choose **Date → View date** and find the service and UK sta
 
 Blocks use the existing manual inventory table with payment type `block`, zero amount and no customer or email. They persist without automatic expiry. They do not appear in the manual payment list. Do not reduce ticket supply as well. If a quantity was already reduced, close sales on affected starts while restoring original supply and entering blocks. Check capacity before reopening.
 
+### Stripe preparation without opening sales
+
+On 21 December 2026 the business Stripe account had **Hot Rocks Schedule Production** configured **Disabled**. It uses Your account, Snapshot, API version 2025-02-24.acacia and the Schedule URL in the [launch checklist](production-launch.md). Keep it disabled while Schedule is on sandbox. Do not edit WunderBook or global email preferences.
+
+1. In live Stripe, open **Developers → API keys → Create restricted key** for your own server. Use a dedicated key. Allow Checkout Sessions and PaymentIntents writes and reads, plus reads for account details, webhook endpoints and refunds. Do not grant refund creation. Verify actual permissions with the check below. Keep the key and signing secret in approved private storage. Never paste secrets into chat, Git, cron arguments or the public directory.
+2. After deploying the updated adapter, create **hot-rocks-stripe-check.json** beside public_html, readable only by the service account (0600). Include only the three fields below. The account ID comes from the business settings and the endpoint ID from Workbench → Webhooks → Hot Rocks Schedule Production.
+
+```json
+{
+  "account": "acct_REPLACE",
+  "endpoint": "we_REPLACE",
+  "secret": "rk_live_REPLACE"
+}
+```
+
+3. Run `php check-activation.php --stripe-only` from the private adapter directory. It checks account identity, charges and payouts, live endpoint URL, events, status and read access. It does not switch mode, send mail, test writes or signatures, or issue an activation digest. A disabled endpoint is acceptable only for this check. Remove the temporary file when finished.
+4. For full activation use the separate procedure below. Copy the signing secret privately from this exact endpoint. Once Schedule is configured for live with sales closed, enable the destination before the full check. If reverting to sandbox before any real orders, disable this destination again.
+
+Live Checkout sets receipt_email per payment. Stripe receipts do not replace Schedule booking messages. Refunds are initiated manually in Stripe. The webhook rereads all refunds for a matching Schedule PaymentIntent and stores the result in hot_rocks_checkouts.visit.refund in pence. Full refunds return refunded. Partial, pending and failed refunds return review. Native sales and occupancy are unchanged. Check Stripe for the financial balance, then cancel separately in Schedule only if the booking should be released. Resend failed deliveries after fixing permissions. Verify the sandbox endpoint also subscribes to all six events before exercising refunds.
+
 ### Private configuration and verification
 
 1. Rehearse in sandbox and finish all open test checkouts. Use isolated production data. Verify the target database, worker lock and dated inventory. Never switch modes on a database with unsettled attempts. Configure Laravel's named authenticated SMTP mailer with TLS, the business sender and working credentials. Keep native Schedule delivery suppressed. Only the adapter's worker uses the named SMTP transport for customer messages. Confirm the installed framework supports the transport in a private rehearsal.

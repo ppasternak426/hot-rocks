@@ -26,3 +26,4 @@ pnpm-debug.log*
 # Private Schedule settings and preflight output
 hot-rocks-live.json
 integrations/event-schedule/sandbox.php
+hot-rocks-stripe-check.json
