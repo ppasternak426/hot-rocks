@@ -121,6 +121,8 @@ Blocks use the existing manual inventory table with payment type `block`, zero a
 
 ### Stripe preparation without opening sales
 
+**21 December 2026 · sandbox update eb93f2b.** Hostinger extracted the five changed private PHP files and the public webhook entry. Verified private file modes 0600, HTTP 405 for a webhook GET and the preview booking page showing sessions without dates. Local PHP 8.3 lint, booking rules, refund and endpoint checks and the inventory fixture passed. The local Astro build could not resolve the Sanity API hostname after formatting, lint and type checks passed. Signed refund delivery, live key permissions, receipts, SMTP and live activation remain unverified.
+
 On 21 December 2026 the business Stripe account had **Hot Rocks Schedule Production** configured **Disabled**. It uses Your account, Snapshot, API version 2025-02-24.acacia and the Schedule URL in the [launch checklist](production-launch.md). Keep it disabled while Schedule is on sandbox. Do not edit WunderBook or global email preferences.
 
 1. In live Stripe, open **Developers → API keys → Create restricted key** for your own server. Use a dedicated key. Allow Checkout Sessions and PaymentIntents writes and reads, plus reads for account details, webhook endpoints and refunds. Do not grant refund creation. Verify actual permissions with the check below. Keep the key and signing secret in approved private storage. Never paste secrets into chat, Git, cron arguments or the public directory.
