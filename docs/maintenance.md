@@ -107,7 +107,11 @@ The active catalogue ignores historical `bookingDemo` values. They are retained 
 
 ## Schedule production activation
 
-**20 December 2026 · local changes only, unverified on Hostinger.** Follow the [launch checklist](production-launch.md). The earlier sandbox notes describe the last documented deployment. Deploy the adapter, views, worker and both public wrappers together. Verify the actual installed versions before entering customer data. No database reset or migration is required for place blocks.
+**20 December 2026 · sandbox deployed, live mode unverified.** See the [verification report](booking-verification.md) and [launch checklist](production-launch.md). Release 7adab2c updated the private Schedule adapter, worker PHP, views and public entry files in hPanel. The two existing scheduled commands were retained. SSH was off. The pre-release adapter and original public webhook are in the private sibling folder `hot-rocks-schedule-booking copy`. This backup includes private settings. Keep it outside public_html and never commit or download it into the repository. Restore only matched code and wrappers, preserving current settings. This is not a database or WordPress backup.
+
+The confirmed booking sender is **contact@thehotrockssauna.co.uk**, also the published Sanity contact address. The address alone does not establish mailbox access or sending authority. SMTP authentication, delivery, reply handling and sender DNS verification remain outstanding. Keep outgoing customer mail disabled in sandbox.
+
+Deploy the adapter, views, worker and both public wrappers together. Verify the actual installed versions before entering customer data. No database reset or migration is required for place blocks.
 
 ### Reserving places from Excel
 
@@ -127,7 +131,7 @@ Blocks use the existing manual inventory table with payment type `block`, zero a
   "database": "REPLACE",
   "secret": "rk_live_REPLACE",
   "webhook_secret": "whsec_REPLACE",
-  "from": "replace@example.invalid",
+  "from": "contact@thehotrockssauna.co.uk",
   "verified_digest": "",
   "sales_open": false
 }

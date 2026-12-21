@@ -40,13 +40,17 @@ References: [Stripe team](https://docs.stripe.com/get-started/account/teams), [k
 
 ## 3. Prove checkout and email — developer and owner
 
+- [x] Confirm the business sender. The owner selected **contact@thehotrockssauna.co.uk** on 20 December 2026. It matches Sanity.
 - [ ] Configure authenticated business sending, reply address and delivery monitoring. Verify SPF, DKIM and DMARC alignment without disrupting existing mail. Replace preview-only logging with delivery, retry and deduplication. Never replay test messages. Enable Stripe receipts separately.
+- [x] Verify sandbox block, duplicate prevention, overlapping capacity, release, Stripe Checkout creation and cancellation with rollback. See [server checks](booking-verification.md).
+- [ ] Remove test-only wording from live Stripe product names and errors. Keep the sandbox label in test mode.
 - [ ] In sandbox exercise successful capture, authentication, decline, browser closed before return, cancellation, timeout, late and duplicate webhooks, invalid signatures, worker recovery, last-place contention, discounts including zero total and refunds. Confirm one correct reservation and balance per success, no charge or leaked hold on failure.
 - [ ] Send confirmations, changes, cancellations and reminders to controlled inboxes. Check actual receipt, UK time, reference, links and no duplicates. Verify owner access to sales and support procedures.
 
 ## 4. Prepare GitHub releases — maintainer
 
-- [ ] Reconcile local changes with remote main without overwriting local work. Confirm reviewed commit contains all Schedule files. Resolve [preview upload failure](https://github.com/ppasternak426/hot-rocks/actions/runs/50601866932) by verifying a fresh upload and served build. A skipped polling job is insufficient.
+- [ ] Reconcile local changes with remote main without overwriting local work. Confirm reviewed commit contains all Schedule files. Confirm rollback artifact availability.
+- [x] Resolve [preview upload failure](https://github.com/ppasternak426/hot-rocks/actions/runs/50601866932) by verifying a fresh upload and served build. A skipped polling job is insufficient.
 - [ ] Create separate production environments and scope Hostinger secrets. Move Studio off the shared preview environment before retiring it. Keep Studio bundled, with SPA fallback and noindex. Check signed-in /structure and editor access to mdwbejwr / production. Review stale CORS origins.
 - [ ] Replace preview workflow with supervised first release, then automatic main pushes for source, public assets, dependencies, lockfile, build config and workflow changes. Keep main-only manual redeploy and 15-minute published Sanity revision polling against production. Test pause switch across all triggers and prevent stale queued releases.
 - [ ] Require frozen Bun install, bun run check and production build with PUBLIC_BOOKING_API_URL=https://schedule.thehotrockssauna.co.uk/hot-rocks-booking.php. Verify root site URL, generated booking endpoint, revision, homepage, 404 and deployed bytes. Remove blanket noindex only on public pages. Keep last verified artifact and alert on failure.
@@ -69,6 +73,6 @@ References: [Stripe team](https://docs.stripe.com/get-started/account/teams), [k
 
 ## Release log
 
-| Date | Gate | Operator | Commit or run | Evidence and result |
-| ---- | ---- | -------- | ------------- | ------------------- |
-|      |      |          |               |                     |
+| Date        | Gate    | Operator | Commit or run                                                                        | Evidence and result                                                                          |
+| ----------- | ------- | -------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| 20 Dec 2026 | Sandbox | Codex    | [115](https://github.com/ppasternak426/hot-rocks/actions/runs/50671361406) · 7adab2c | Astro deployed. Schedule tested separately with rollback. [Results](booking-verification.md) |
