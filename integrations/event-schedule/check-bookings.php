@@ -19,11 +19,14 @@ verifyBookingRule(!validStripeSettings('rk_test_example', 'whsec_example', true)
 verifyBookingRule(!validStripeSettings('sk_live_example', 'whsec_example', false), 'reject live credentials in sandbox');
 verifyBookingRule(!validStripeSettings('rk_live_example', '', true), 'require signing secret');
 $settings = ['sales_open' => false, 'secret' => 'example'];
-$smtp = ['host' => 'example.invalid'];
+verifyBookingRule(BOOKING_SENDER === 'no-reply@thehotrockssauna.co.uk', 'reservation sender');
+verifyBookingRule(BOOKING_REPLY_TO === 'contact@thehotrockssauna.co.uk', 'monitored reservation replies');
+$smtp = ['host' => 'example.invalid', 'username' => BOOKING_SENDER];
 verifyBookingRule(!liveApproved($settings, $smtp), 'no automatic approval');
 $settings['verified_digest'] = activationDigest($settings, $smtp);
 $settings['sales_open'] = true;
 verifyBookingRule(liveApproved($settings, $smtp), 'explicit activation');
+verifyBookingRule(!liveApproved($settings, ['username' => 'old@example.invalid'] + $smtp), 'sender change invalidates approval');
 verifyBookingRule(!liveApproved($settings, ['host' => 'changed']), 'mail change invalidates approval');
 $settings['secret'] = 'changed';
 verifyBookingRule(!liveApproved($settings, $smtp), 'key change invalidates approval');

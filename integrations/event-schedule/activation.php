@@ -33,10 +33,11 @@ function validStripeSettings(string $secret, string $webhook, bool $live): bool
 function activationDigest(array $settings, array $smtp): string
 {
     unset($settings['sales_open'], $settings['verified_digest']);
-    return hash('sha256', json_encode([$settings, $smtp], JSON_THROW_ON_ERROR));
+    return hash('sha256', json_encode([$settings, $smtp, BOOKING_REPLY_TO], JSON_THROW_ON_ERROR));
 }
 
-const BOOKING_SENDER = 'booking@thehotrockssauna.co.uk';
+const BOOKING_SENDER = 'no-reply@thehotrockssauna.co.uk';
+const BOOKING_REPLY_TO = 'contact@thehotrockssauna.co.uk';
 
 function bookingSmtpConfig(string $path): array
 {
@@ -58,7 +59,7 @@ function liveMailConfig(array $settings): array
         || !datedInventoryEnabled()) {
         throw new RuntimeException('Check SMTP and production inventory configuration');
     }
-    return bookingSmtpConfig(dirname(__DIR__).'/hot-rocks-booking-smtp.secret');
+    return bookingSmtpConfig(dirname(__DIR__).'/hot-rocks-no-reply-smtp.secret');
 }
 
 function liveApproved(array $settings, array $smtp): bool
@@ -86,7 +87,7 @@ function sendBookingMessage(array $settings, string $recipient, string $subject,
     $transport->setUsername($smtp['username']);
     $transport->setPassword($smtp['password']);
     $message = (new Symfony\Component\Mime\Email())
-        ->from(BOOKING_SENDER)->replyTo(BOOKING_SENDER)->to($recipient)->subject('Hot Rocks Sauna · '.$subject)->text($text);
+        ->from(BOOKING_SENDER)->replyTo(BOOKING_REPLY_TO)->to($recipient)->subject('Hot Rocks Sauna · '.$subject)->text($text);
     if (!$transport->send($message)) {
         throw new RuntimeException('SMTP did not accept the message');
     }

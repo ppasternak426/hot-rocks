@@ -79,8 +79,8 @@ References: [Stripe team](https://docs.stripe.com/get-started/account/teams), [k
 
 ## 3. Prove checkout and email — developer and owner
 
-- [x] Confirm the business sender. The owner selected **booking@thehotrockssauna.co.uk** on 22 December 2026 for reservations and replies. Keep the public contact address unchanged.
-- [ ] Verify the configured SMTP sender and reply address in the production worker and enable delivery monitoring. Verify SPF, DKIM and DMARC alignment without disrupting existing mail. Replace preview-only logging with delivery, retry and deduplication. Never replay test messages. Verify per-payment Stripe receipts without changing global email settings.
+- [x] Confirm the business sender. Use **no-reply@thehotrockssauna.co.uk** for reservations. The mailbox is active. The adapter directs replies to the public contact address **contact@thehotrockssauna.co.uk**.
+- [ ] Install the new private SMTP password and update the staged sender per [maintenance](maintenance.md#private-configuration-and-verification). Deploy the updated Schedule adapter. Verify the configured SMTP sender and reply address in the production worker and enable delivery monitoring. Verify SPF, DKIM and DMARC alignment without disrupting existing mail. Replace preview-only logging with delivery, retry and deduplication. Never replay test messages. Verify per-payment Stripe receipts without changing global email settings.
 - [x] Verify sandbox block, duplicate prevention, overlapping capacity, release, Stripe Checkout creation and cancellation with rollback. See [server checks](booking-verification.md).
 - [ ] Verify live Stripe product names and errors contain no test-only wording. Keep the sandbox label in test mode.
 - [ ] In sandbox exercise successful capture, authentication, decline, browser closed before return, cancellation, timeout, late and duplicate webhooks, invalid signatures, worker recovery, last-place contention, discounts including zero total and refunds. Confirm one correct reservation and balance per success, no charge or leaked hold on failure.

@@ -117,7 +117,7 @@ The active catalogue ignores historical `bookingDemo` values. They are retained 
 
 **20 December 2026 · sandbox deployed, live mode unverified.** See the [verification report](booking-verification.md) and [launch checklist](production-launch.md). Release 7adab2c updated the private Schedule adapter, worker PHP, views and public entry files in hPanel. The two existing scheduled commands were retained. SSH was off. The pre-release adapter and original public webhook are in the private sibling folder `hot-rocks-schedule-booking copy`. This backup includes private settings. Keep it outside public_html and never commit or download it into the repository. Restore only matched code and wrappers, preserving current settings. This is not a database or WordPress backup.
 
-On 22 December 2026 the owner selected **booking@thehotrockssauna.co.uk** for booking messages and replies. The public Sanity contact remains **contact@thehotrockssauna.co.uk**. Hostinger reports the mailbox active and SPF, DKIM and DMARC configured. SMTP authentication returned 235. A standalone Symfony Mailer test from Schedule reached the authorised Gmail inbox. Automated booking delivery and replies still require verification. Keep outgoing customer mail disabled in sandbox.
+Use **no-reply@thehotrockssauna.co.uk** for reservation SMTP authentication and From. Direct replies to **contact@thehotrockssauna.co.uk**, the public Sanity contact. Hostinger lists the sender as active. HR22D tested the former booking mailbox only. Update the private pending configuration before activation, clear the verification digest and keep sales closed. Repeat authentication, delivery, SPF, DKIM, DMARC and reply routing checks with the new mailbox. Never reuse the previous mailbox password. Keep outgoing customer mail disabled in sandbox.
 
 Deploy the adapter, views, worker and both public wrappers together. Verify the actual installed versions before entering customer data. No database reset or migration is required for place blocks.
 
@@ -157,7 +157,7 @@ The private hot-rocks-pending.json contains account and endpoint IDs, the curren
 
 ### Private configuration and verification
 
-1. Rehearse in sandbox and finish all open test checkouts. Use isolated production data. Verify the target database, worker lock and dated inventory. Never switch modes on a database with unsettled attempts. Place the mailbox password alone on one line in hot-rocks-booking-smtp.secret beside public_html (0600). Keep this file out of Git, logs and release archives. The adapter uses dedicated Symfony Mailer SMTP with implicit TLS on smtp.hostinger.com port 465. Native Schedule notifications remain suppressed. Password changes require fresh verification.
+1. Rehearse in sandbox and finish all open test checkouts. Use isolated production data. Verify the target database, worker lock and dated inventory. Never switch modes on a database with unsettled attempts. Place the mailbox password alone on one line in hot-rocks-no-reply-smtp.secret beside public_html (0600). Keep this file out of Git, logs and release archives. The adapter uses dedicated Symfony Mailer SMTP with implicit TLS on smtp.hostinger.com port 465. Native Schedule notifications remain suppressed. Password changes require fresh verification.
 2. Keep the existing private sandbox.php for isolated testing only. For live preparation create **hot-rocks-live.json** in the parent of the private adapter directory, beside public_html, readable only by the service account. Its presence selects the production origin and live mode. Use the following shape with real values entered directly in private storage. Do not place this file under public_html or commit it.
 
 ```json
@@ -167,7 +167,7 @@ The private hot-rocks-pending.json contains account and endpoint IDs, the curren
   "database": "REPLACE",
   "secret": "rk_live_REPLACE",
   "webhook_secret": "whsec_REPLACE",
-  "from": "booking@thehotrockssauna.co.uk",
+  "from": "no-reply@thehotrockssauna.co.uk",
   "verified_digest": "",
   "sales_open": false
 }
