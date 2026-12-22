@@ -8,6 +8,10 @@ Plan prepared 20 December 2026. **Launch blocked.** This is a checklist for the 
 
 ### Completed in rehearsal
 
+- [x] Deployed the no-reply adapter to Schedule with sales closed in the pending configuration. Gmail received standalone HR22NR from no-reply with contact as Reply-To. SPF, DKIM and DMARC passed. Automated order delivery remains unverified.
+- [x] The server repeated all 13 sandbox checks including cancellation and rollback. Stripe live reads passed with the endpoint disabled. The pre-test counts showed one dated record, one historical checkout, no unfinished attempts and no manual entries. The public sandbox catalog returned zero services. Reconcile the dated record before opening sales.
+- [x] [Production rehearsal](https://github.com/ppasternak426/hot-rocks/actions/runs/51181720297) archived the site without publishing. Apache testing revealed four fragment redirects that misplaced query strings. The release verifier now checks the private session redirect.
+
 - [x] [Hostinger read check](https://github.com/ppasternak426/hot-rocks/actions/runs/51092670070) confirmed the apex is visible. hPanel lists the apex as WordPress and Schedule, Studio and preview as separate PHP/HTML sites. Upload permission is untested. The static upload overwrites files. Keep APEX_READY unset until a reversible destination is verified.
 - [x] Requested the website archive by email. Hostinger confirmed preparation started. Delivery, offline storage and restoration are unverified.
 - [x] Gmail reported SPF, DKIM and DMARC PASS on HR22D from booking@thehotrockssauna.co.uk. This covers the test message only.

@@ -88,6 +88,12 @@ def prepare(root):
     for path, target in REDIRECTS.items():
         u = urlsplit(target)
         require(u.path in pages and (not u.fragment or u.fragment in pages[u.path].ids), "Bad redirect " + path)
+        # Apache otherwise appends the original query after the fragment.
+        if u.fragment:
+            rules.extend(["RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$",
+                          "RewriteCond %{QUERY_STRING} !^$",
+                          "RewriteRule ^" + re.escape(path.strip("/")) + "/?$ " + u.path
+                          + "?%{QUERY_STRING}#" + u.fragment + " [R=301,L,NE]"])
         rules.append("RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$")
         rules.append("RewriteRule ^" + re.escape(path.strip("/")) + "/?$ " + target + " [R=301,L,NE]")
     (root / ".htaccess").write_text("\n".join(rules) + "\n")

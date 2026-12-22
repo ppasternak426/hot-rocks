@@ -9,6 +9,8 @@ probe() {
   test "$(curl -sS --max-time 15 -o "$page" -w '%{http_code}' "$SITE/missing-$GITHUB_RUN_ID/")" = 404 || return 1
   cmp -s release/404.html "$page" || return 1
   test "$(curl -fsS --max-time 15 -o /dev/null -w '%{redirect_url}' "https://www.thehotrockssauna.co.uk/book/?check=1")" = "$SITE/book/?check=1" || return 1
+  curl -fsS --max-time 15 -D "$headers" -o /dev/null "$SITE/service/private-session/?check=1" || return 1
+  tr -d '\r' < "$headers" | grep -Fxi "Location: $SITE/sessions/?check=1#private-sessions" >/dev/null || return 1
   test "$(curl -fsS --max-time 15 -o /dev/null -w '%{redirect_url}' "$SITE/about-us/?check=1")" = "$SITE/sessions/?check=1"
 }
 for attempt in {1..10}; do
