@@ -74,6 +74,7 @@ jobs:
         env:
           REV: ${{ steps.plan.outputs.revision }}
         run: |
+          bash scripts/check-schedule.sh
           bun run check
           python3 scripts/production.py
           test "$(bash scripts/revision.sh)" = "$REV"
