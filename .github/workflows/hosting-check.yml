@@ -1,0 +1,27 @@
+name: Check Hostinger access
+on: workflow_dispatch
+permissions: {}
+jobs:
+  inspect:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: hostinger-production
+    timeout-minutes: 3
+    steps:
+      - name: Confirm apex website visibility without uploading
+        env:
+          TOKEN: ${{ secrets.HOSTINGER_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$TOKEN"
+          for page in {1..10}; do
+            result=$(curl -fsS --max-time 15 -H "Authorization: Bearer $TOKEN" \
+              "https://developers.hostinger.com/api/hosting/v1/websites?page=$page")
+            if jq -e '(.data // []) | any(.domain == "thehotrockssauna.co.uk")' <<<"$result" >/dev/null; then
+              echo 'Apex website visible. Write access not tested.'
+              exit 0
+            fi
+            jq -e '.next_page_url != null or .links.next != null or (.meta.current_page < .meta.last_page)' <<<"$result" >/dev/null || break
+          done
+          echo '::error::Could not confirm apex website visibility.'
+          exit 1
