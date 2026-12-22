@@ -36,17 +36,29 @@ function activationDigest(array $settings, array $smtp): string
     return hash('sha256', json_encode([$settings, $smtp], JSON_THROW_ON_ERROR));
 }
 
+const BOOKING_SENDER = 'booking@thehotrockssauna.co.uk';
+
+function bookingSmtpConfig(string $path): array
+{
+    if (!is_file($path) || is_link($path) || (fileperms($path) & 0777) !== 0600) {
+        throw new RuntimeException('Check private booking SMTP file permissions');
+    }
+    $password = rtrim((string) file_get_contents($path), "\r\n");
+    if ($password === '' || strpbrk($password, "\r\n\0") !== false) {
+        throw new RuntimeException('Missing or invalid booking SMTP password');
+    }
+    return ['host' => 'smtp.hostinger.com', 'port' => 465, 'tls' => true,
+        'username' => BOOKING_SENDER, 'password' => $password];
+}
+
 function liveMailConfig(array $settings): array
 {
-    $smtp = config('mail.mailers.smtp');
-    if (!is_array($smtp) || ($smtp['transport'] ?? null) !== 'smtp' || empty($smtp['host'])
-        || empty($smtp['username']) || empty($smtp['password'])
-        || !filter_var($settings['from'] ?? '', FILTER_VALIDATE_EMAIL)
+    if (($settings['from'] ?? '') !== BOOKING_SENDER
         || empty($settings['database']) || $settings['database'] !== Illuminate\Support\Facades\DB::connection()->getDatabaseName()
         || !datedInventoryEnabled()) {
         throw new RuntimeException('Check SMTP and production inventory configuration');
     }
-    return $smtp;
+    return bookingSmtpConfig(dirname(__DIR__).'/hot-rocks-booking-smtp.secret');
 }
 
 function liveApproved(array $settings, array $smtp): bool
@@ -69,9 +81,12 @@ function requireSalesReady(): void
 function sendBookingMessage(array $settings, string $recipient, string $subject, string $text): void
 {
     // Use only the dedicated SMTP transport. Native Schedule notifications remain suppressed.
-    $transport = app('mail.manager')->mailer('smtp')->getSymfonyTransport();
+    $smtp = liveMailConfig($settings);
+    $transport = new Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport($smtp['host'], $smtp['port'], $smtp['tls']);
+    $transport->setUsername($smtp['username']);
+    $transport->setPassword($smtp['password']);
     $message = (new Symfony\Component\Mime\Email())
-        ->from($settings['from'])->to($recipient)->subject('Hot Rocks Sauna · '.$subject)->text($text);
+        ->from(BOOKING_SENDER)->replyTo(BOOKING_SENDER)->to($recipient)->subject('Hot Rocks Sauna · '.$subject)->text($text);
     if (!$transport->send($message)) {
         throw new RuntimeException('SMTP did not accept the message');
     }

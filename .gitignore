@@ -27,3 +27,6 @@ pnpm-debug.log*
 hot-rocks-live.json
 integrations/event-schedule/sandbox.php
 hot-rocks-stripe-check.json
+hot-rocks-booking-smtp.secret
+hot-rocks-pending.json
+hot-rocks-webhook.secret

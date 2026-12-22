@@ -1,12 +1,32 @@
 """Prepare and check the Astro output before granting the upload step credentials."""
 from html.parser import HTMLParser
+import re
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit, unquote
 from xml.sax.saxutils import escape
 
 ROOT = "https://thehotrockssauna.co.uk"
 API = "https://schedule.thehotrockssauna.co.uk/hot-rocks-booking.php"
-REDIRECTS = {"/home/": "/", "/about-us/": "/sessions/", "/booking-demo/": "/book/"}
+REDIRECTS = {
+    "/home/": "/",
+    "/about-us/": "/sessions/",
+    "/booking-demo/": "/book/",
+    "/elementor-139/": "/terms/",
+    "/service/saturday-slow-sauna-2-hour/": "/sessions/slow-sauna/",
+    "/service/whisking-it-up-a-traditional-sauna-experience/": "/sessions/whisking-it-up/",
+    "/service/saunasteak-for-two/": "/sessions/sauna-and-steak-for-two/",
+    "/service/saunasteak-for-two-77a/": "/sessions/sauna-and-steak-for-two/",
+    "/service-category/saunasteak-for-two-2/": "/sessions/sauna-and-steak-for-two/",
+    "/service-category/private/": "/sessions/#private-sessions",
+    "/service/private-session/": "/sessions/#private-sessions",
+    "/service/journey-by-steam-with-nick/": "/events/",
+    "/service/octoberfest-special/": "/events/",
+    "/service/samhain-sweathouse-retreat/": "/events/",
+    "/service/sauna-master-guided-session-2-5hours/": "/sessions/#guided-sessions",
+    "/service/traditional-1-to-1-experience-with-andrea-2hours/": "/sessions/#guided-sessions",
+    "/service/lgbtq/": "/sessions/",
+    "/service/woman-only-communal-session/": "/sessions/",
+}
 
 
 class Page(HTMLParser):
@@ -54,7 +74,7 @@ def prepare(root):
                 continue
             path = unquote(u.path)
             target = path.rstrip("/") + "/"
-            target = REDIRECTS.get(target, target)
+            target = urlsplit(REDIRECTS.get(target, target)).path
             if target not in pages:
                 require(".." not in path.split("/") and (root / path.lstrip("/")).is_file(), "Broken link " + route + " " + href)
             elif u.fragment and not (target == "/" and u.fragment in ("health", "faq", "content")):
@@ -66,7 +86,10 @@ def prepare(root):
              r"RewriteCond %{HTTP_HOST} ^www\.thehotrockssauna\.co\.uk$ [NC]",
              "RewriteRule ^ https://thehotrockssauna.co.uk%{REQUEST_URI} [R=301,L,NE]"]
     for path, target in REDIRECTS.items():
-        rules.append("RewriteRule ^" + path.strip("/") + "/?$ " + target + " [R=301,L]")
+        u = urlsplit(target)
+        require(u.path in pages and (not u.fragment or u.fragment in pages[u.path].ids), "Bad redirect " + path)
+        rules.append("RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$")
+        rules.append("RewriteRule ^" + re.escape(path.strip("/")) + "/?$ " + target + " [R=301,L,NE]")
     (root / ".htaccess").write_text("\n".join(rules) + "\n")
     print("Validated", len(pages), "canonical pages")
 

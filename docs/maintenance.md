@@ -2,6 +2,14 @@
 
 This guide records the redesign setup for future maintainers and agents, including checks from 26–27 November 2026. Update it when integrations, access requirements or deployment procedures change. Date new verification and keep secret values and personal booking data out of the repository.
 
+## Release controls as of 22 December 2026
+
+See [launch checklist](production-launch.md#cutover-checklist) for the ordered switch and recovery procedure. Production builds use Astro at the apex, not the preview build. The separate Studio workflow still uses hostinger-preview. Do not delete that environment when retiring the public preview URL.
+
+The [Production site workflow](../.github/workflows/production.yml) uses repository Actions variables. With SITE_RELEASE_MODE unset or preview, pushes can build production artifacts but only the preview is published. With manual, an operator must dispatch main with publish checked. With auto, relevant main pushes and changes detected by published Sanity polling (scheduled every 15 minutes) publish directly to the apex. A manual dispatch with publish unchecked only builds. With paused, both site workflows skip new work. Cancel queued or running releases as well, since variable changes do not stop an existing job. Studio and Schedule have independent release procedures.
+
+Production upload also requires APEX_READY=true, the hostinger-production environment secret HOSTINGER_API_TOKEN, a current main commit, a matching Sanity revision and Schedule CORS for the apex. Leave the variables unset until approval. When retrying, run the entire workflow to produce an artifact for the new attempt. Preserve the last successful site.tar.gz outside the 30-day artifact window. Sanity polling detects document changes, not changes to appointment dates in Schedule.
+
 ## System overview
 
 - The root project is an Astro static site using Bun, TypeScript and Tailwind. `studio/` is a separate Sanity Studio with its own dependencies and lockfile.
@@ -109,7 +117,7 @@ The active catalogue ignores historical `bookingDemo` values. They are retained 
 
 **20 December 2026 · sandbox deployed, live mode unverified.** See the [verification report](booking-verification.md) and [launch checklist](production-launch.md). Release 7adab2c updated the private Schedule adapter, worker PHP, views and public entry files in hPanel. The two existing scheduled commands were retained. SSH was off. The pre-release adapter and original public webhook are in the private sibling folder `hot-rocks-schedule-booking copy`. This backup includes private settings. Keep it outside public_html and never commit or download it into the repository. Restore only matched code and wrappers, preserving current settings. This is not a database or WordPress backup.
 
-The confirmed booking sender is **contact@thehotrockssauna.co.uk**, also the published Sanity contact address. The address alone does not establish mailbox access or sending authority. SMTP authentication, delivery, reply handling and sender DNS verification remain outstanding. Keep outgoing customer mail disabled in sandbox.
+On 22 December 2026 the owner selected **booking@thehotrockssauna.co.uk** for booking messages and replies. The public Sanity contact remains **contact@thehotrockssauna.co.uk**. Hostinger reports the mailbox active and SPF, DKIM and DMARC configured. SMTP authentication returned 235. A standalone Symfony Mailer test from Schedule reached the authorised Gmail inbox. Automated booking delivery and replies still require verification. Keep outgoing customer mail disabled in sandbox.
 
 Deploy the adapter, views, worker and both public wrappers together. Verify the actual installed versions before entering customer data. No database reset or migration is required for place blocks.
 
@@ -121,7 +129,7 @@ Blocks use the existing manual inventory table with payment type `block`, zero a
 
 ### Stripe preparation without opening sales
 
-**21 December 2026 · sandbox update eb93f2b.** Hostinger extracted the five changed private PHP files and the public webhook entry. Verified private file modes 0600, HTTP 405 for a webhook GET and the preview booking page showing sessions without dates. Local PHP 8.3 lint, booking rules, refund and endpoint checks and the inventory fixture passed. The local Astro build could not resolve the Sanity API hostname after formatting, lint and type checks passed. Signed refund delivery, live key permissions, receipts, SMTP and live activation remain unverified.
+**21 December 2026 · sandbox update eb93f2b.** Hostinger extracted the five changed private PHP files and the public webhook entry. Verified private file modes 0600, HTTP 405 for a webhook GET and the preview booking page showing sessions without dates. Local PHP 8.3 lint, booking rules, refund and endpoint checks and the inventory fixture passed. The local Astro build could not resolve the Sanity API hostname after formatting, lint and type checks passed. The read-only live Stripe check passed with the endpoint disabled. The default Hostinger CLI interpreter failed Composer platform checks before contacting Stripe. Use the same PHP 8.3 binary as the Schedule worker for both commands below. Stripe writes, signed deliveries, receipts, SMTP and live activation remain unverified.
 
 On 21 December 2026 the business Stripe account had **Hot Rocks Schedule Production** configured **Disabled**. It uses Your account, Snapshot, API version 2025-02-24.acacia and the Schedule URL in the [launch checklist](production-launch.md). Keep it disabled while Schedule is on sandbox. Do not edit WunderBook or global email preferences.
 
@@ -136,14 +144,20 @@ On 21 December 2026 the business Stripe account had **Hot Rocks Schedule Product
 }
 ```
 
-3. Run `php check-activation.php --stripe-only` from the private adapter directory. It checks account identity, charges and payouts, live endpoint URL, events, status and read access. It does not switch mode, send mail, test writes or signatures, or issue an activation digest. A disabled endpoint is acceptable only for this check. Remove the temporary file when finished.
+3. Run `/opt/alt/php83/usr/bin/php check-activation.php --stripe-only` from the private adapter directory. It checks account identity, charges and payouts, live endpoint URL, events, status and read access. It does not switch mode, send mail, test writes or signatures, or issue an activation digest. A disabled endpoint is acceptable only for this check. Remove the temporary file when finished.
 4. For full activation use the separate procedure below. Copy the signing secret privately from this exact endpoint. Once Schedule is configured for live with sales closed, enable the destination before the full check. If reverting to sandbox before any real orders, disable this destination again.
 
 Live Checkout sets receipt_email per payment. Stripe receipts do not replace Schedule booking messages. Refunds are initiated manually in Stripe. The webhook rereads all refunds for a matching Schedule PaymentIntent and stores the result in hot_rocks_checkouts.visit.refund in pence. Full refunds return refunded. Partial, pending and failed refunds return review. Native sales and occupancy are unchanged. Check Stripe for the financial balance, then cancel separately in Schedule only if the booking should be released. Resend failed deliveries after fixing permissions. Verify the sandbox endpoint also subscribes to all six events before exercising refunds.
 
+### Inactive staging on 22 December 2026
+
+The server audit found zero unfinished checkouts, one historical sandbox checkout, zero manual entries and zero published starts. Recheck before switching. The sandbox rehearsal passed all 13 checks including overlapping capacity, duplicate prevention, test Checkout creation, cancellation, restored capacity and rolled-back row counts. No capture or signed delivery was tested in this run.
+
+The private hot-rocks-pending.json contains account and endpoint IDs, the current database name, sender, closed sales and no approval. It contains no secrets. The operator populated hot-rocks-webhook.secret. The installed Stripe SDK accepted a locally signed event and rejected altered, stale and incorrect signatures. A genuine Stripe delivery is still required. Both were created with mode 0600 beside public_html. Neither activates live mode. Retain the protected Stripe check file until the key is transferred privately. Before activation verify isolated production data, replace the staged database name if necessary and assemble the complete settings below privately with both secrets. Never rename the incomplete draft into place.
+
 ### Private configuration and verification
 
-1. Rehearse in sandbox and finish all open test checkouts. Use isolated production data. Verify the target database, worker lock and dated inventory. Never switch modes on a database with unsettled attempts. Configure Laravel's named authenticated SMTP mailer with TLS, the business sender and working credentials. Keep native Schedule delivery suppressed. Only the adapter's worker uses the named SMTP transport for customer messages. Confirm the installed framework supports the transport in a private rehearsal.
+1. Rehearse in sandbox and finish all open test checkouts. Use isolated production data. Verify the target database, worker lock and dated inventory. Never switch modes on a database with unsettled attempts. Place the mailbox password alone on one line in hot-rocks-booking-smtp.secret beside public_html (0600). Keep this file out of Git, logs and release archives. The adapter uses dedicated Symfony Mailer SMTP with implicit TLS on smtp.hostinger.com port 465. Native Schedule notifications remain suppressed. Password changes require fresh verification.
 2. Keep the existing private sandbox.php for isolated testing only. For live preparation create **hot-rocks-live.json** in the parent of the private adapter directory, beside public_html, readable only by the service account. Its presence selects the production origin and live mode. Use the following shape with real values entered directly in private storage. Do not place this file under public_html or commit it.
 
 ```json
@@ -153,13 +167,13 @@ Live Checkout sets receipt_email per payment. Stripe receipts do not replace Sch
   "database": "REPLACE",
   "secret": "rk_live_REPLACE",
   "webhook_secret": "whsec_REPLACE",
-  "from": "contact@thehotrockssauna.co.uk",
+  "from": "booking@thehotrockssauna.co.uk",
   "verified_digest": "",
   "sales_open": false
 }
 ```
 
-3. Confirm the restricted key permits account and webhook endpoint reads as well as required Checkout Sessions and PaymentIntents operations. From the private adapter folder run `php check-activation.php OPERATOR_EMAIL` with an authorised test inbox. This reads the Stripe account and endpoint configuration, checks the database and sends a delivery check. It makes no payment. Confirm receipt, check the exact signing secret independently in Stripe and verify the worker. Stripe endpoint metadata alone cannot verify the signing secret. Verify payment capture, webhooks and email in sandbox before switching. Test refunds separately before go-live.
+3. Confirm the restricted key permits account and webhook endpoint reads as well as required Checkout Sessions and PaymentIntents operations. From the private adapter folder run `/opt/alt/php83/usr/bin/php check-activation.php OPERATOR_EMAIL` with an authorised test inbox. This reads the Stripe account and endpoint configuration, checks the database and sends a delivery check. It makes no payment. Confirm receipt, check the exact signing secret independently in Stripe and verify the worker. Stripe endpoint metadata alone cannot verify the signing secret. Verify payment capture, webhooks and email in sandbox before switching. Test refunds separately before go-live.
 4. Only after verification copy the printed digest into `verified_digest` privately. This enables worker messages for live records, even with new sales paused. No test bookings or blocks should get email. The worker retries failed deliveries on later runs. Check logs and inboxes for duplicates if SMTP accepted a message before the history insert failed. The existing hot_rocks_preview_mail table stores delivery history.
 5. Keep `sales_open` false until explicit launch approval. Set true atomically when ready. Changes to credentials, SMTP or other bound settings require fresh verification. To pause, set only `sales_open` to false. Keep the file, webhook and worker in place to settle existing reservations. Removing the file selects the preview origin and sandbox mode.
 6. Before release, lint all adapter PHP with PHP 8.3, run `php check-bookings.php`, render the Blade forms on desktop and mobile and exercise reserve, duplicate reference, group capacity, overlapping starts, close, reopen and release. Verify that a block generates neither a sale nor a message. Rehearse invalid keys, wrong Stripe mode, unapproved SMTP settings, paused sales and checkout return handling.
