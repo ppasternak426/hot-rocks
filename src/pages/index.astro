@@ -241,3 +241,28 @@ const benefitIcons = {
   <HomeOpinions />
   <LocationMap variant="home-intro" background={content.visitBackground} />
 </SiteLayout>
+
+<script is:inline>
+  (() => {
+    function followLegacyLink() {
+      const url = new URL(window.location.href);
+      switch (url.hash) {
+        case "#health":
+          url.hash = "benefits";
+          break;
+        case "#content":
+          url.hash = "main-content";
+          break;
+        case "#faq":
+          url.pathname = url.pathname.replace(/\/?$/, "/first-visit/");
+          url.hash = "faq";
+          break;
+        default:
+          return;
+      }
+      window.location.replace(url.href);
+    }
+    window.addEventListener("hashchange", followLegacyLink);
+    followLegacyLink();
+  })();
+</script>

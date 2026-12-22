@@ -22,6 +22,7 @@ env:
 
 jobs:
   changes:
+    if: github.ref == 'refs/heads/main' && (vars.SITE_RELEASE_MODE == '' || vars.SITE_RELEASE_MODE == 'preview')
     runs-on: ubuntu-24.04
     outputs:
       revision: ${{ steps.content.outputs.revision }}
