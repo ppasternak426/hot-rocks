@@ -1,10 +1,15 @@
 # Hot Rocks production launch
 
-Plan prepared 20 December 2026. **Launch blocked.** This is a checklist for the first release, not evidence that the production changes have been deployed. Tick an item only after verification. Record the date, operator, commit, run link and result in the release log below. Keep customer records, Excel files, backups and secrets outside this public repository.
+**Published 23 December 2026. Sales remain closed.** The current status below supersedes the earlier rehearsal notes. Keep customer records, backups and secrets outside this public repository.
 
 ## Cutover checklist
 
-**22 December 2026. WordPress remains live.** Production upload is disabled. The owner can add dates later using the [calendar guide](owner-calendar.md). Leave any unreconciled starts closed.
+- [x] [Production site](https://github.com/ppasternak426/hot-rocks/actions/runs/51308973427) built and published 6b93287. The live route check passed. All 24 sitemap pages matched the candidate and 36 redirect cases passed. The old WordPress login and admin URLs returned 404.
+- [x] Preserved the original WordPress directory and database. Verified the private recovery folder and a restricted compressed export of 65 tables after the production upload. No restore drill was performed.
+- [x] Verified the production calendar, live Stripe destination, activation checks, delivery to the operator inbox, apex CORS and preview rejection. No live charge, refund or signed live delivery was tested.
+- [x] Enabled auto publication and verified the variables. Retired preview with a path and query preserving 301. Checked a fragment in Chrome. Studio remains available.
+- [ ] Before opening sales, reconcile historical bookings and vouchers with the owner, reserve occupied seats, verify overlapping availability, prices and capacity, and confirm the live signing secret and delivery approval. Keep checkout closed until the owner agrees. Monitor the first authorised live booking.
+- [ ] Observe a subsequent automatic code release and Sanity publication. The launch used manual dispatch.
 
 ### 23 December 2026 · Preflight
 
@@ -124,7 +129,8 @@ References: [Stripe team](https://docs.stripe.com/get-started/account/teams), [k
 
 ## Release log
 
-| Date        | Gate    | Operator | Commit or run                                                                          | Evidence and result                                                                          |
-| ----------- | ------- | -------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| 20 Dec 2026 | Sandbox | Codex    | [115](https://github.com/ppasternak426/hot-rocks/actions/runs/50671361406) · 7adab2c   | Astro deployed. Schedule tested separately with rollback. [Results](booking-verification.md) |
-| 23 Dec 2026 | Sandbox | Codex    | [Build](https://github.com/ppasternak426/hot-rocks/actions/runs/51287646236) · 66c6a48 | Hosted checkout and refund tested. Apex unchanged.                                           |
+| Date        | Gate       | Operator | Commit or run                                                                            | Evidence and result                                                                          |
+| ----------- | ---------- | -------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| 20 Dec 2026 | Sandbox    | Codex    | [115](https://github.com/ppasternak426/hot-rocks/actions/runs/50671361406) · 7adab2c     | Astro deployed. Schedule tested separately with rollback. [Results](booking-verification.md) |
+| 23 Dec 2026 | Sandbox    | Codex    | [Build](https://github.com/ppasternak426/hot-rocks/actions/runs/51287646236) · 66c6a48   | Hosted checkout and refund tested. Apex unchanged.                                           |
+| 23 Dec 2026 | Production | Codex    | [Publish](https://github.com/ppasternak426/hot-rocks/actions/runs/51308973427) · 6b93287 | Astro live, preview redirected, sales closed.                                                |

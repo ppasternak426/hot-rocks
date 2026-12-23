@@ -4,7 +4,13 @@ This guide records the redesign setup for future maintainers and agents, includi
 
 ## Release controls as of 23 December 2026
 
-A separate empty MySQL database and user were created for production on 23 December. The application still points at sandbox. Keep the two databases separate. Before switching, provision credentials privately, verify the production schema, administrator, schedule ownership and templates, and check that all reservation, payment, job and message tables are empty. Bind the private pending configuration to the new database before activation. Never rename the pending file directly.
+**Astro is live. Sales remain closed.** [Production release](https://github.com/ppasternak426/hot-rocks/actions/runs/51308973427) deployed 6b93287. SITE_RELEASE_MODE is auto and APEX_READY is true. Both www and preview redirect to the apex with HTTP 301. Keep hostinger-preview for Studio. Do not run a preview deployment over its redirect.
+
+Schedule uses a separate production database with the Hot Rocks Sauna calendar assigned to the administrator. The live Stripe destination is active, sales_open is false and verified_digest is empty. The activation check reached Gmail. The public catalogue returned no dates. Never remove the live settings to pause sales. The historical sandbox notes below describe earlier states.
+
+The initial schema creation succeeded but the first insert transaction rolled back with SQLSTATE 23000. For a clean import, insert the administrator with a null default_role_id, then the owned role and membership. Set the default calendar inside the same transaction. The follow-up verified all 148 tables and committed the owner, membership, migration metadata and dated settings without test orders or sessions. Keep the two databases separate.
+
+For rollback, pause publication, disable APEX_READY and stop pending jobs. Preserve the current public root before restoring the original WordPress directory from the private recovery folder beside public_html. Keep the matching database and the separate final SQL export private. Reconcile payments before reopening bookings. Purge only the main domain CDN and check the apex, booking links and redirects. A full account restore risks overwriting Schedule and Studio.
 
 Use the Schedule website selector in hPanel before opening phpMyAdmin. For read-only verification, select only the sale status, event date, finished flag, test session prefix check and refund state. Scope message checks to the synthetic sale. Avoid exporting the full checkout or customer table. The older closed communal start on 18 December and its paid checkout were confirmed as sandbox via the Stripe session prefix. Older visits can lack the live flag. The worker treats these as sandbox. Preserve test history separately from production.
 
@@ -14,27 +20,27 @@ See [launch checklist](production-launch.md#cutover-checklist) for the ordered s
 
 The [Production site workflow](../.github/workflows/production.yml) uses repository Actions variables. With SITE_RELEASE_MODE unset or preview, pushes can build production artifacts but only the preview is published. With manual, an operator must dispatch main with publish checked. With auto, relevant main pushes and changes detected by published Sanity polling (scheduled every 15 minutes) publish directly to the apex. A manual dispatch with publish unchecked only builds. With paused, both site workflows skip new work. Cancel queued or running releases as well, since variable changes do not stop an existing job. Studio and Schedule have independent release procedures.
 
-Production upload also requires APEX_READY=true, the hostinger-production environment secret HOSTINGER_API_TOKEN, a current main commit, a matching Sanity revision and Schedule CORS for the apex. Leave the variables unset until approval. When retrying, run the entire workflow to produce an artifact for the new attempt. Preserve the last successful site.tar.gz outside the 30-day artifact window. Sanity polling detects document changes, not changes to appointment dates in Schedule.
+Production upload also requires APEX_READY=true, the hostinger-production environment secret HOSTINGER_API_TOKEN, a current main commit, a matching Sanity revision and Schedule CORS for the apex. Keep both production gates disabled during recovery. When retrying, run the entire workflow to produce an artifact for the new attempt. Preserve the last successful site.tar.gz outside the 30-day artifact window. Sanity polling detects document changes, not changes to appointment dates in Schedule.
 
 ## System overview
 
 - The root project is an Astro static site using Bun, TypeScript and Tailwind. `studio/` is a separate Sanity Studio with its own dependencies and lockfile.
-- Sanity stores editorial content. The website build reads published content; a content change needs a fresh site build and deployment to appear in a static preview.
+- Sanity stores editorial content. The website build reads published content; a content change needs a fresh site build and deployment to appear on the public site.
 - The repository contains a booking preview in `integrations/event-schedule/`. Its PHP code connects availability and reservations to Event Schedule and includes Stripe checkout. Sanity sessions are mapped to booking inventory. The seed and configuration identify preview schedules and test data. Code in the repository alone does not establish the current deployed behavior or payment mode.
-- GitHub holds the source and a GitHub Actions workflow builds and deploys a Hostinger preview. GitHub Pages has a separate documented build and publishing process.
+- GitHub Actions builds and deploys the production site to Hostinger. GitHub Pages has a separate documented build and publishing process.
 
 ## Environments and resources
 
-| Resource                                                                     | Purpose and status                                                                                                                             |
-| ---------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| [thehotrockssauna.co.uk](https://thehotrockssauna.co.uk/)                    | Original live site. Preserve its existing booking, payments, URLs and content; do not alter it or DNS without explicit authorization.          |
-| [Astro preview](https://preview.thehotrockssauna.co.uk/)                     | Current Hostinger deployment target. GitHub Actions verified the deployed homepage and `noindex` on 26 November 2026.                          |
-| [Sanity Studio](https://sanity.thehotrockssauna.co.uk/)                      | Studio built from `studio/`, hosted on Hostinger and verified in Chrome against the existing Sanity dataset on 26 November 2026.               |
-| [Event Schedule](https://schedule.thehotrockssauna.co.uk/)                   | Dedicated Hostinger site and database. Hosts the approved calendar and the Astro preview’s Stripe sandbox adapter at `/hot-rocks-booking.php`. |
-| `aquatic-paleturquoise-albatross-43.hostingersite.com/hot-rocks-booking.php` | Previous test booking API. Retained for rollback with the matching previous Astro build.                                                       |
-| [GitHub Pages preview](https://ppasternak426.github.io/hot-rocks/)           | Separate static preview; current deployed version unverified.                                                                                  |
-| [GitHub repository](https://github.com/ppasternak426/hot-rocks)              | Preview rollout commit `abcee91` was deployed by [GitHub Actions](https://github.com/ppasternak426/hot-rocks/actions/runs/45899886922).        |
-| [Sanity project](https://www.sanity.io/manage/project/mdwbejwr)              | Project `mdwbejwr`, public dataset `production`. The custom Studio and Astro preview use this dataset.                                         |
+| Resource                                                                     | Purpose and status                                                                                                                      |
+| ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| [thehotrockssauna.co.uk](https://thehotrockssauna.co.uk/)                    | Production Astro website. WordPress was preserved privately.                                                                            |
+| [Astro preview](https://preview.thehotrockssauna.co.uk/)                     | Retired with a permanent redirect to the production website.                                                                            |
+| [Sanity Studio](https://sanity.thehotrockssauna.co.uk/)                      | Studio built from `studio/`, hosted on Hostinger and verified in Chrome against the existing Sanity dataset on 26 November 2026.        |
+| [Event Schedule](https://schedule.thehotrockssauna.co.uk/)                   | Dedicated Hostinger site and database. Hosts the production calendar and the Stripe LIVE adapter at `/hot-rocks-booking.php`.           |
+| `aquatic-paleturquoise-albatross-43.hostingersite.com/hot-rocks-booking.php` | Previous test booking API. Retained for rollback with the matching previous Astro build.                                                |
+| [GitHub Pages preview](https://ppasternak426.github.io/hot-rocks/)           | Separate static preview; current deployed version unverified.                                                                           |
+| [GitHub repository](https://github.com/ppasternak426/hot-rocks)              | Preview rollout commit `abcee91` was deployed by [GitHub Actions](https://github.com/ppasternak426/hot-rocks/actions/runs/45899886922). |
+| [Sanity project](https://www.sanity.io/manage/project/mdwbejwr)              | Project `mdwbejwr`, public dataset `production`. The custom Studio and Astro preview use this dataset.                                  |
 
 On 1 December 2026, hPanel no longer listed the obsolete Astro site `tender-palegoldenrod-porcupine-90.hostingersite.com` or the obsolete Studio site `sunny-mediumvioletred-turkey-87.hostingersite.com`. Both old URLs returned HTTP 403. The custom preview, custom Studio and `aquatic-…` booking backend stayed in service. Hostinger serves the DNS zone and Names.co.uk is the registrar. The hPanel DNS editor works for this external domain even when the connector DNS endpoint denies access.
 
