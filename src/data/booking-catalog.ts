@@ -20,7 +20,7 @@ export async function getBookingCatalog() {
  "group":select(_type=="event"=>"events",coalesce(select(salesMode=="online"=>offer.group),bookingGroup,"guided")),
  "paused":salesMode=="online" && coalesce(bookingPaused,false),
  "notice":availabilityNotice,startsAt,
- "price":select(salesMode=="online"=>offer.price),
+ "price":select(salesMode=="online"=>offer.price,salesMode=="request"=>requestPrice),
  "minutes":select(salesMode=="online"=>offer.minutes,durationMinutes)
  }`,
     {},

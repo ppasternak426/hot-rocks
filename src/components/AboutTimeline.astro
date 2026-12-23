@@ -1,4 +1,5 @@
 ---
+import PhotoViewer from "../components/PhotoViewer.astro";
 import SanityPhoto from "./SanityPhoto.astro";
 import type { AboutTimeline } from "../data/site-content";
 
@@ -23,19 +24,25 @@ const { timeline } = Astro.props;
               <p>{milestone.description}</p>
             </div>
             {milestone.photo && (
-              <div class="photo">
+              <a
+                class="photo"
+                data-enlarge
+                href={milestone.photo.url}
+                aria-label={`Enlarge photo: ${milestone.photo.alt}`}
+              >
                 <SanityPhoto
                   image={milestone.photo}
                   maxWidth={720}
                   sizes="(min-width: 56rem) 10rem, (min-width: 26rem) 22rem, 85vw"
                 />
-              </div>
+              </a>
             )}
           </div>
         </li>
       ))}
     </ol>
   </div>
+  <PhotoViewer />
 </section>
 
 <style>

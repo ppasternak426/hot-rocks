@@ -52,7 +52,7 @@ const nextLabel: Record<Step, string> = {
   session: "Choose date and time",
   time: "Continue to guest details",
   details: "Review booking",
-  review: "Continue to Stripe",
+  review: "Proceed to payment",
   payment: "",
 };
 const weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -191,7 +191,8 @@ function renderCatalog(
         entry.group === "events" ? dateText : "",
         duration ? formatSampleDuration(duration) : "",
         !available && entry.price
-          ? "From " + formatBookingPrice(Math.round(entry.price * 100))
+          ? (entry.mode === "request" ? "" : "From ") +
+            formatBookingPrice(Math.round(entry.price * 100))
           : "",
         status,
         service?.note,

@@ -1,6 +1,7 @@
 ---
 import { sitePath } from "../data/site-path";
 import PageIntro from "../components/PageIntro.astro";
+import PhotoViewer from "../components/PhotoViewer.astro";
 import SanityPhoto from "../components/SanityPhoto.astro";
 import { getGalleryContent } from "../data/site-content";
 import SiteLayout from "../layouts/SiteLayout.astro";
@@ -20,7 +21,12 @@ const { heading, intro, photos } = await getGalleryContent();
         class:list={[index === 0 && "gallery-wide"]}
         data-scroll-reveal={index > 0 ? "" : undefined}
       >
-        <div class="photo">
+        <a
+          class="photo"
+          data-enlarge
+          href={image.url}
+          aria-label={`Enlarge photo: ${image.alt}`}
+        >
           <SanityPhoto
             image={image}
             maxWidth={index === 0 ? 1600 : 960}
@@ -31,7 +37,7 @@ const { heading, intro, photos } = await getGalleryContent();
                 : "(max-width: 42rem) 90vw, 30vw"
             }
           />
-        </div>
+        </a>
       </figure>
     ))}
     <div class="actions gallery-wide">
@@ -43,6 +49,7 @@ const { heading, intro, photos } = await getGalleryContent();
       </a>
     </div>
   </div>
+  <PhotoViewer />
 </SiteLayout>
 
 <style>

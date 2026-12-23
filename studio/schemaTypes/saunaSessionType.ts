@@ -10,6 +10,13 @@ export const saunaSessionType = defineType({
   fields: [
     ...bookingFields(false),
     defineField({
+      name: 'requestPrice',
+      title: 'Price on request (GBP)',
+      type: 'number',
+      hidden: ({document}) => document?.salesMode !== 'request',
+      validation: (rule) => rule.positive().precision(2),
+    }),
+    defineField({
       name: 'bookingGroup',
       title: 'Session category',
       type: 'string',
