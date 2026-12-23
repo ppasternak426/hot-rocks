@@ -31,3 +31,9 @@ Before creating dates that already have reservations, arrange for the operator t
 3. Check every affected start before sales resume. Avoid **Reopen all weekend sales** if some starts must stay closed.
 
 **Hide from booking page** only changes the website listing. Use **Close sales** in Schedule to stop sales. For a by-request event use **By request** in Studio and skip ticket creation.
+
+## Online cancellations and moves
+
+Find the session by date, expand the guest and match their email and reference. For requests at least 24 hours before the UK start time choose **Change booking** for another available start at the same price and service, or **Cancel and refund**. Check the amount, tick the confirmation and submit once. Free bookings need no Stripe payment. A full cancellation restores fixed voucher use with its original expiry. Late cancellations require an owner decision and **Cancel without refund** keeps the voucher spent.
+
+If Stripe is pending or uncertain, keep places held. Review the payment in Stripe and use **Check refund and complete cancellation** after a full refund. Never issue a second refund without checking the first. Escalate failed or partial refunds and requests received before the deadline but processed late. Check both dates after moving and verify delivery of the customer email. Manual bookings and legacy blocks have separate controls.

@@ -8,6 +8,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
+require_once __DIR__.'/owner-online.php';
+
 function canManageDatedBookings(?object $user): bool
 {
     return $user !== null && Role::query()->where('subdomain', SHARED_SCHEDULE)
@@ -144,6 +146,7 @@ function showManageBookings(Request $request)
     abort_unless(is_string($selected) && isset($library['templates'][$selected]), 404);
     return response()
         ->view('hot-rocks-bookings::manage', [
+            ...ownerOrders($days),
             'day' => $day, 'days' => $days, 'friday' => $friday, 'today' => $today,
             'canCreateWeekend' => $friday->gte($today) && !manageWeekendHasEntries($friday),
             'manual' => DB::table('hot_rocks_manual')->whereIn('event_id', collect($days)->flatten(1)->map(fn ($row) => $row[0]->id))
@@ -157,10 +160,17 @@ function updateManageBookings(Request $request)
 {
     abort_unless(canManageDatedBookings($request->user()), 403);
     abort_unless(datedInventoryEnabled(), 503);
-    $action = $request->validate(['action' => ['required', 'in:block,release,manual,received,cancel-manual,remove,discount,weekend,create,close-date,open-date,close-weekend,open-weekend,edit,visibility,template-save,template-remove,copy-template,default-template']])['action'];
+    $action = $request->validate(['action' => ['required', 'in:online,block,release,manual,received,cancel-manual,remove,discount,weekend,create,close-date,open-date,close-weekend,open-weekend,edit,visibility,template-save,template-remove,copy-template,default-template']])['action'];
     $day = manageDate('date', $request->input('date'));
     // Read Sanity before the lock so a network timeout cannot hold up checkout.
     datedTicketTypes();
+
+    if ($action === 'online') {
+        require_once __DIR__.'/checkout.php';
+        require_once __DIR__.'/final-checkout.php';
+        $message = ownerOnlineAction($request);
+        return redirect()->route('hot-rocks.manage', ['date'=>$day->toDateString()])->with('hot-rocks-status', $message);
+    }
 
     try {
         $message = DB::transaction(static function () use ($request, $action, $day): string {

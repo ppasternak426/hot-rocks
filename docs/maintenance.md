@@ -211,3 +211,7 @@ Fixed amounts apply once per order with no carried balance. A missing owner-ente
 Two imported unlimited percentage discounts use single_percent. Each covers one guest per order on shared one-hour services. This does not verify membership or loyalty stamps. All 18 fixed vouchers in the corrected manifest are single-use. The internal rule is unavailable at public checkout.
 
 Cancellation requests go to contact@thehotrockssauna.co.uk. Record receipt time against the UK start time. Cancellation at least 24 hours before the start is free. Escalate later requests and voucher reinstatements to the owner. Stripe refund synchronisation records refund details separately from cancellation. Check inventory and customer notification after each change. For grouped legacy blocks release only the affected places and retain all other commitments.
+
+### Owner actions on online bookings
+
+Deploy owner-online.php before manage-bookings.php together with the management view, final-checkout.php, final-promo.php and preview-messages.php. The authenticated owner route serialises each checkout and locks the calendar for inventory updates. Refund requests persist before contacting Stripe. A timeout requires an explicit status check. Confirm the restricted key can create refunds before live use. No automatic retries of uncertain refunds. Verify delivery through the scheduled worker. See the owner calendar guide for exceptions.

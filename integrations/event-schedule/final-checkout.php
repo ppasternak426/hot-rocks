@@ -299,6 +299,7 @@ function finalPaymentStatus(string $attempt, bool $cancel = false, ?Session $not
         if (isset($visit['refund'])) {
             $status = $visit['refund']['state'] === 'full' ? 'refunded' : 'review';
         }
+        unset($visit['ownerHistory'], $visit['refundRequested'], $visit['retainVoucher']);
         return [200, ['status' => $status, 'reference' => UrlUtils::encodeId($sale->id), 'visit' => $visit]];
     });
 }

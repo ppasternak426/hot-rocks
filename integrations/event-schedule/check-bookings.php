@@ -117,3 +117,24 @@ foreach ([1, 2, 15] as $guests) {
     verifyBookingRule($price['discount'] === 1550, 'only one guest free');
 }
 echo "Voucher rules passed.\n";
+
+verifyBookingRule(ownerFreeWindow(86400,0) && !ownerFreeWindow(86399,0), 'exact 24-hour boundary');
+$api = new class {
+    public array $data = [];
+    public int $calls = 0;
+    public function retrieve($intent) {
+        return (object)['id'=>$intent,'amount_received'=>1550,'currency'=>'gbp','livemode'=>false,'status'=>'succeeded'];
+    }
+    public function all($filter) { return $this; }
+    public function autoPagingIterator() { yield from $this->data; }
+    public function create($args,$options) {
+        verifyBookingRule($options['idempotency_key']==='schedule-full-pi_test' && $args['amount']===1550, 'exact card amount');
+        ++$this->calls;
+        return $this->data[] = (object)($args+['currency'=>'gbp','id'=>'re_example','status'=>'pending']);
+    }
+};
+$client = (object)['paymentIntents'=>$api,'refunds'=>$api];
+verifyBookingRule(ownerStripeRefund($client,'pi_test',1550,false,true)['state']==='pending','hold places');
+$api->data[0]->status='succeeded';
+verifyBookingRule(ownerStripeRefund($client,'pi_test',1550,false,false)['state']==='full' && $api->calls===1,'check without second refund');
+echo "Owner refund and timing checks passed.\n";

@@ -139,6 +139,63 @@
                                     </button>
                                 </form>
                             </div>
+                            @foreach ($online->get($event->id, collect()) as $order)
+                                @php($visit = $order->visit)
+                                @php($history = $visit['ownerHistory'] ?? [])
+                                @php($start = $event->getStartDateTime(null, true, BOOKING_TIMEZONE))
+                                @php($free = ownerFreeWindow($start->getTimestamp(), time()))
+                                @php($review = isset($visit['refund']) || !empty($visit['refundRequested']))
+                                <details style="overflow-wrap:anywhere">
+                                    <summary>{{ $order->name }} · {{ $visit['guests'] }} guest(s) · £{{ number_format($visit['amount']/100, 2) }} · {{ ucfirst($order->status) }}</summary>
+                                    <p>{{ $order->email }} · Reference {{ App\Utils\UrlUtils::encodeId($order->id) }}</p>
+                                    @if ($order->discount_amount > 0)
+                                        <p>Discount £{{ number_format($order->discount_amount, 2) }}</p>
+                                    @endif
+                                    @foreach ($history as $change)
+                                        <p class="muted">{{ $change['at'] }} · {{ $change['action'] }} · {{ $change['from'] }} {{ $change['to'] ?? '' }}</p>
+                                    @endforeach
+                                    @if ($order->status === 'paid' && ($review || $start->isFuture()))
+                                        <p>Free cancellation until {{ $start->copy()->utc()->subHours(24)->setTimezone(BOOKING_TIMEZONE)->format('j M Y H:i T') }}</p>
+                                        @if ($review)
+                                            <p>Refund status: {{ $visit['refund']['state'] ?? 'unverified' }}. A confirmed full refund releases the places.</p>
+                                        @endif
+                                        @foreach ($review ? ['check'] : ($free ? ['move','refund'] : ['keep']) as $operation)
+                                            <details>
+                                                @php($label = match ($operation) { 'move'=>'Change booking', 'refund'=>$visit['amount'] ? 'Cancel and refund £'.number_format($visit['amount']/100,2) : 'Cancel free booking', 'keep'=>'Cancel without refund', default=>'Check refund and complete cancellation' })
+                                                <summary>{{ $label }}</summary>
+                                                <form method="post" action="{{ route('hot-rocks.manage.update') }}">
+                                                    @csrf
+                                                    <input type="hidden" name="date" value="{{ $date }}">
+                                                    <input type="hidden" name="event" value="{{ $event->id }}">
+                                                    <input type="hidden" name="order" value="{{ $order->id }}">
+                                                    <input type="hidden" name="version" value="{{ count($history) }}">
+                                                    <input type="hidden" name="amount" value="{{ $visit['amount'] }}">
+                                                    <input type="hidden" name="operation" value="{{ $operation }}">
+                                                    @if ($operation === 'move')
+                                                        <label>New start · same service and price
+                                                            <select required name="target">
+                                                                <option value="">Choose a start</option>
+                                                                @foreach ($targets[$event->dated_service] ?? [] as $target)
+                                                                    @if ($target->id != $event->id && $target->tickets->sole()->price == $ticket->price)
+                                                                        <option value="{{ $target->id }}">{{ $target->getStartDateTime(null,true,BOOKING_TIMEZONE)->format('D j M Y H:i T') }}</option>
+                                                                    @endif
+                                                                @endforeach
+                                                            </select>
+                                                        </label>
+                                                        <p>Availability is checked when you confirm. The original payment stays with the booking.</p>
+                                                    @elseif ($operation === 'keep')
+                                                        <p>Late cancellation. No money or voucher use will be returned.</p>
+                                                    @else
+                                                        <p>Any fixed voucher use will be restored with the original expiry. Card refunds are limited to the amount paid.</p>
+                                                    @endif
+                                                    <label><input style="width:auto;min-height:auto" type="checkbox" name="confirm" required value="1"> I confirm this action for {{ $order->name }}.</label>
+                                                    <button name="action" value="online">{{ $label }}</button>
+                                                </form>
+                                            </details>
+                                        @endforeach
+                                    @endif
+                                </details>
+                            @endforeach
                             @php($reservations = $manual->get($event->id, collect()))
                             @php($blocks = $reservations->where('payment', 'block'))
                             <details>

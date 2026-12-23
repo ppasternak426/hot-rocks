@@ -41,3 +41,9 @@
 - Publish and retire a dedicated new online event and a new session end to end. Verify the scheduled static rebuild and the separate Events section. No speculative public content was added.
 - Verify successful capture without the browser return and hosted reminder and change messages. Exercise discount limits and date scopes. The successful sandbox payment alone does not establish those cases.
 - Review the About page copy and initial dates. Approve the production origin, payment keys, webhook, email delivery, cancellation policy and cutover separately. At this earlier release the checkout accepted only test keys.
+
+## 23 December 2026 — owner management, sales closed
+
+Verified 287 starts and three closed starts against the workbook plus nine grouped holds, capacities, prices and durations. Rehearsed a synthetic voucher order under rollback on the host. A first run detected missing ticket counters. After correcting both counters, moved two places, checked source and destination, cancelled and verified voucher reuse. No sales, checkout attempts or redemptions remained. A second connection was blocked on both inventory and voucher locks. Verified the authenticated booking form with a synthetic order, anonymous redirect, empty public catalogue, private configuration file modes and presence of the production database in the 16:21 backup. Local form layout fixture passed at 390 and 1280 pixels.
+
+Stripe refund creation and status retry used a fake provider. Local message tests used a simulated delivery sink. No live charge, refund, SMTP delivery or restore was attempted during this rehearsal. Payment permissions, actual delivery and a complete browser checkout with payments remain unverified for this release.

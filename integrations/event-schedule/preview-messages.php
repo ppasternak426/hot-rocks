@@ -25,7 +25,11 @@ function processBookingMessages(): void
         if (($visit['live'] ?? false) !== ($live !== null)) {
             continue;
         }
+        if ($sale->status === 'paid' && !empty($visit['refundRequested'])) {
+            continue;
+        }
         previewMessage('sale-'.$sale->id, $sale->event_id, $sale->email, $visit['guests'], $sale->status !== 'paid', $now, [
+            'revision' => count($visit['ownerHistory'] ?? []),
             'name' => $sale->name, 'reference' => App\Utils\UrlUtils::encodeId($sale->id),
             'total' => $visit['amount'], 'paid' => $visit['amount'],
             'discount' => (int) round((float) $sale->discount_amount * 100),
@@ -57,7 +61,11 @@ function previewMessage(string $ref, int $eventId, string $email, int $guests, b
     $details = $event->name.' · '.$start->format('j M Y H:i T').' · '.$guests.' guest(s)';
     $history = DB::table('hot_rocks_preview_mail')->where('reference', $ref);
     $confirmed = (clone $history)->where('kind', 'Confirmed')->exists();
-    if ($cancelled && !$confirmed) {
+    $revision = $data['revision'] ?? 0;
+    if ($revision) {
+        $details .= ' · update '.$revision;
+    }
+    if ($cancelled && !$confirmed && !$revision) {
         return;
     }
     $kinds = [];

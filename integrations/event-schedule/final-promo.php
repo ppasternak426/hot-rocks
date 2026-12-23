@@ -133,7 +133,10 @@ function ownerDiscount(Event $event, string $code, int $subtotal, ?Sale $sale, i
     $used = 0;
     if ($rule->kind === 'fixed') {
         $uses = DB::table('hot_rocks_redemptions')->join('sales', 'sales.id', '=', 'hot_rocks_redemptions.sale_id')
-            ->where('hot_rocks_redemptions.code', $rule->code)->whereIn('sales.status', ['paid', 'unpaid']);
+            ->leftJoin('hot_rocks_checkouts as co', 'co.sale_id', '=', 'sales.id')
+            ->where('hot_rocks_redemptions.code', $rule->code)
+            ->where(static fn ($q) => $q->whereIn('sales.status', ['paid','unpaid'])
+                ->orWhere('co.visit->retainVoucher', true));
         // Current read after the rule lock, even under repeatable-read isolation.
         $used = $sale ? $uses->lockForUpdate()->pluck('sales.id')->count() : $uses->count();
     }
