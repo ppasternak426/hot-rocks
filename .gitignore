@@ -34,3 +34,6 @@ hot-rocks-webhook.secret
 
 # Private voucher import outside release directories
 /hot-rocks-vouchers.json
+
+# Python bytecode
+__pycache__/

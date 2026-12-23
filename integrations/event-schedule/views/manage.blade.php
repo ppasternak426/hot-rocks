@@ -295,6 +295,15 @@
         .person > summary b {
           text-align: right;
         }
+        .person > summary strong {
+          overflow-wrap: anywhere;
+        }
+        .person .reference {
+          display: block;
+          font-weight: 500;
+          font-size: 0.875rem;
+          user-select: all;
+        }
         .history > summary strong {
           font-weight: 500;
         }
@@ -723,13 +732,15 @@
                             @php($blocks = $reservations->where('payment', 'block'))
 
                             @php($people = $reservations->where('payment', '!=', 'block'))
-                            @php($orders = $online->get($event->id, collect()))
-                            @if ($orders->isNotEmpty() || $people->isNotEmpty())
-                                <h4>Bookings · {{ $time }} · {{ $day->format('j M') }}</h4>
+                            {{-- Abandoned checkouts have no owner cancellation or refund. --}}
+                            @php([$active, $past] = $online->get($event->id, collect())->partition(fn ($item) => $item->status === 'paid'))
+                            @php($past = $past->filter(fn ($item) => $item->status === 'refunded' || !empty($item->visit['ownerHistory']) || isset($item->visit['refund'])))
+                            @if ($active->isNotEmpty() || $people->isNotEmpty())
+                                <h4>Guest list · {{ $time }} · {{ $day->format('j M') }}</h4>
                             @endif
                             @foreach ($people as $reservation)
                                 <details class="person">
-                                    <summary><strong>{{ $reservation->name }}</strong><span>Manual · {{ $reservation->guests }} {{ (int) $reservation->guests === 1 ? 'guest' : 'guests' }}</span><span>£{{ number_format($reservation->amount / 100, 2) }}</span><b class="{{ $reservation->paid ? 'paid' : 'warning' }}">{{ $reservation->paid ? 'Paid' : 'Due' }}</b></summary>
+                                    <summary><strong>{{ $reservation->name }}<small class="reference">Ref {{ $reservation->reference }}</small></strong><span>Manual · {{ $reservation->guests }} {{ (int) $reservation->guests === 1 ? 'guest' : 'guests' }}</span><span>£{{ number_format($reservation->amount / 100, 2) }}</span><b class="{{ $reservation->paid ? 'paid' : 'warning' }}">{{ $reservation->paid ? 'Paid' : 'Due' }}</b></summary>
                                     <form method="post" class="actions" action="{{ route('hot-rocks.manage.update') }}">
                                         @csrf
                                         <input type="hidden" name="date" value="{{ $date }}">
@@ -742,10 +753,10 @@
 
                                 </details>
                             @endforeach
-                            @foreach ($orders->partition(fn ($item) => $item->status === 'paid') as $archived => $group)
+                            @foreach ([$active, $past] as $archived => $group)
                                 @if ($archived && $group->isNotEmpty())
                                     <details class="archive">
-                                        <summary>Cancelled and refunded · {{ $group->count() }}</summary>
+                                        <summary>Booking history · Not attending · {{ $group->count() }}</summary>
                                 @endif
                                 @foreach ($group as $order)
                                 @php($visit = $order->visit)
@@ -756,12 +767,12 @@
 
                                 <details class="person {{ $order->status === 'paid' ? '' : 'history' }}">
                                     <summary>
-                                        <strong>{{ $order->name }}</strong>
+                                        <strong>{{ $order->name }}<small class="reference">Ref {{ App\Utils\UrlUtils::encodeId($order->id) }}</small></strong>
                                         <span>Online · {{ $visit['guests'] }} {{ (int) $visit['guests'] === 1 ? 'guest' : 'guests' }}</span>
                                         <span>£{{ number_format($visit['amount']/100, 2) }}</span>
                                         <b class="{{ $order->status !== 'paid' ? 'muted' : ($review ? 'warning' : 'paid') }}">{{ $order->status === 'paid' && $review ? 'Check refund' : ucfirst($order->status) }}</b>
                                     </summary>
-                                    <p>{{ $order->email }} · Reference {{ App\Utils\UrlUtils::encodeId($order->id) }}</p>
+                                    <p>{{ $order->email }}</p>
                                     @if ($order->discount_amount > 0)
                                         <p>Discount £{{ number_format($order->discount_amount, 2) }}</p>
                                     @endif
