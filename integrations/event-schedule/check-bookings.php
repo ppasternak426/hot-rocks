@@ -90,3 +90,24 @@ foreach ([[], [$a, $b, $refund('c', 'succeeded')], [(object) (['currency' => 'us
     throw new RuntimeException('Invalid refund accepted');
 }
 echo "Stripe destination and refund rules passed.\n";
+
+$voucher = (object) ['kind'=>'fixed', 'amount'=>31, 'service'=>'communal,textile-free-sauna',
+    'expires'=>'2027-01-31', 'previous_uses'=>1, 'max_uses'=>2];
+$quote = static fn ($rule, $service='communal', $used=0, $today='2027-01-31') =>
+    ownerPromoPrice($rule, $service, 4650, $used, $today);
+verifyBookingRule($quote($voucher)['amount'] === 1550, 'fixed amount once per basket');
+verifyBookingRule($quote($voucher, 'textile-free-sauna')['amount'] === 1550, 'second service');
+verifyBookingRule(ownerPromoPrice($voucher, 'communal', 1550, 0, '2027-01-31')['amount'] === 0, 'no residual balance');
+$percent = (object) ['kind'=>'percentage','amount'=>100,'service'=>null,'expires'=>null,'max_uses'=>null];
+verifyBookingRule($quote($percent, 'slow-sauna', 500)['amount'] === 0, 'unlimited percentage');
+$internal = clone $percent;
+$internal->kind = 'internal';
+foreach ([[$voucher,'slow-sauna'],[$voucher,'communal',1],[$voucher,'communal',0,'2027-02-01'],[$internal]] as $args) {
+    try {
+        $quote(...$args);
+    } catch (FinalPromoUnavailable) {
+        continue;
+    }
+    throw new RuntimeException('Ineligible voucher accepted');
+}
+echo "Voucher rules passed.\n";

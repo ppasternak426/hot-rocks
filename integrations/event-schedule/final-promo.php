@@ -96,29 +96,45 @@ function applyFinalPromo(Sale $sale, string $code, int $subtotal): array
     return $price;
 }
 
+function ownerPromoPrice(object $rule, string $service, int $subtotal, int $used, string $today): array
+{
+    $fixed = $rule->kind === 'fixed';
+    if ((!$fixed && $rule->kind !== 'percentage')
+        || ($rule->service !== null && !in_array($service, explode(',', $rule->service), true))
+        || ($rule->expires && $rule->expires < $today)
+        || ($fixed && $used + ($rule->previous_uses ?? 0) >= (int) $rule->max_uses)
+        || (!$fixed && $rule->amount > 100)) {
+        throw new FinalPromoUnavailable('This code is unavailable for the selected time.');
+    }
+    $discount = $fixed ? $rule->amount * 100 : $subtotal * $rule->amount / 100;
+    return finalDiscountedTotal($subtotal, (int) round($discount));
+}
+
 // One redemption per sale, with the schedule lock serialising concurrent checkouts.
 function ownerDiscount(Event $event, string $code, int $subtotal, ?Sale $sale = null): ?array
 {
     if (!datedInventoryEnabled()) {
         return null;
     }
-    $rule = DB::table('hot_rocks_codes')->where('code', strtoupper($code))->first();
+    $query = DB::table('hot_rocks_codes')->where('code', strtoupper(trim($code)));
+    $rule = ($sale ? $query->lockForUpdate() : $query)->first();
     if (!$rule) {
         return null;
     }
     $entry = DB::table(DATED_SESSIONS)->where('event_id', $event->id)->first();
     $date = datedEventDay($event)->toDateString();
-    $used = DB::table('hot_rocks_redemptions')->join('sales', 'sales.id', '=', 'hot_rocks_redemptions.sale_id')
-        ->where('code', $rule->code)->whereIn('sales.status', ['paid', 'unpaid'])->count();
     if (!$entry || ($rule->event_id && (int) $rule->event_id !== (int) $event->id)
-        || ($rule->service && $rule->service !== $entry->service)
-        || ($rule->starts_on && $date < $rule->starts_on) || ($rule->ends_on && $date > $rule->ends_on)
-        || ($rule->expires && $rule->expires < now(BOOKING_TIMEZONE)->toDateString())
-        || ($rule->max_uses && $used >= $rule->max_uses)) {
+        || ($rule->starts_on && $date < $rule->starts_on) || ($rule->ends_on && $date > $rule->ends_on)) {
         throw new FinalPromoUnavailable('This code is unavailable for the selected time.');
     }
-    $discount = $rule->kind === 'percentage' ? $subtotal * $rule->amount / 100 : $rule->amount * 100;
-    $price = finalDiscountedTotal($subtotal, (int) round($discount));
+    $used = 0;
+    if ($rule->kind === 'fixed') {
+        $uses = DB::table('hot_rocks_redemptions')->join('sales', 'sales.id', '=', 'hot_rocks_redemptions.sale_id')
+            ->where('hot_rocks_redemptions.code', $rule->code)->whereIn('sales.status', ['paid', 'unpaid']);
+        // Current read after the rule lock, even under repeatable-read isolation.
+        $used = $sale ? $uses->lockForUpdate()->pluck('sales.id')->count() : $uses->count();
+    }
+    $price = ownerPromoPrice($rule, $entry->service, $subtotal, $used, now(BOOKING_TIMEZONE)->toDateString());
     if ($sale) {
         DB::table('hot_rocks_redemptions')->insert(['sale_id' => $sale->id, 'code' => $rule->code]);
         $sale->discount_amount = $price['discount'] / 100;

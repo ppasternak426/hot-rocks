@@ -249,12 +249,12 @@
                 <label>Code <input name="code" required maxlength="50"></label>
                 <label>Type <select name="kind"><option value="percentage">Percentage</option><option value="fixed">GBP off order</option></select></label>
                 <label>Amount <input name="amount" type="number" min="0.01" step="0.01" required></label>
-                <label>Use limit <input name="limit" type="number" min="1"></label>
+                <label>GBP voucher uses (default 1, percentages unlimited) <input name="limit" type="number" min="1" max="100000"></label>
                 <label>Expiry <input name="expires" type="date"></label>
             </div>
             <label>Apply to <select name="scope"><option value="all">All bookings</option><option value="service">Session type</option><option value="entry">One start</option><option value="range">Visit date range</option></select></label>
             <div class="fields">
-                <label>Session type <select name="service"><option value="">Choose type</option>@foreach ($types as $id => $type)<option value="{{ $id }}">{{ $type['name'] }}</option>@endforeach</select></label>
+                <label>Session types (choose one or more) <select name="service[]" multiple>@foreach ($types as $id => $type)<option value="{{ $id }}">{{ $type['name'] }}</option>@endforeach</select></label>
                 <label>One start <select name="entry"><option value="">Choose start</option>
                     @foreach ($days as $date => $entries)
                         @foreach ($entries as [$event])

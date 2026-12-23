@@ -68,21 +68,23 @@ function createOwnerDiscount(Request $request): string
         'expires' => ['nullable','date_format:Y-m-d'],
         'from' => ['nullable','date_format:Y-m-d'], 'until' => ['nullable','date_format:Y-m-d','after_or_equal:from'],
         'scope' => ['required','in:all,service,entry,range'],
-        'service' => ['required_if:scope,service','nullable','string'],
+        'service' => ['required_if:scope,service','nullable','array','min:1'],
+        'service.*' => ['string','distinct'],
         'entry' => ['required_if:scope,entry','nullable','integer'],
     ]);
     $code = strtoupper($values['code']);
     $scope = $values['scope'];
+    $services = $scope === 'service' ? $values['service'] : [];
     if (($values['kind'] === 'percentage' && $values['amount'] > 100)
-        || ($scope === 'service' && !isset(datedTicketTypes()[$values['service']]))
+        || ($services && (array_diff($services, array_keys(datedTicketTypes())) || strlen(implode(',', $services)) > 160))
         || ($scope === 'range' && (empty($values['from']) || empty($values['until'])))
         || ($scope === 'entry' && !datedEntries(includeClosed: true)->where('events.id', $values['entry'])->exists())
         || DB::table('hot_rocks_codes')->where('code', $code)->exists()) {
         throw ValidationException::withMessages(['code' => 'Check the discount amount, scope and unique code.']);
     }
     DB::table('hot_rocks_codes')->insert([
-        'code' => $code, 'kind' => $values['kind'], 'amount' => $values['amount'], 'max_uses' => $values['limit'] ?? null,
-        'expires' => $values['expires'] ?? null, 'service' => $scope === 'service' ? $values['service'] : null,
+        'code' => $code, 'kind' => $values['kind'], 'amount' => $values['amount'], 'max_uses' => $values['kind'] === 'fixed' ? ($values['limit'] ?? 1) : null,
+        'expires' => $values['expires'] ?? null, 'service' => $services ? implode(',', $services) : null,
         'event_id' => $scope === 'entry' ? $values['entry'] : null,
         'starts_on' => $scope === 'range' ? $values['from'] : null, 'ends_on' => $scope === 'range' ? $values['until'] : null,
     ]);

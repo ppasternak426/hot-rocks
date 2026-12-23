@@ -183,7 +183,11 @@ function finishFinalCheckout(object $record, Sale $sale, string $status): void
 
 function isFinalFreeCheckout(Sale $sale): bool
 {
-    return $sale->promo_code_id && (float) $sale->payment_amount === 0.0;
+    if (!is_numeric($sale->payment_amount) || (float) $sale->payment_amount !== 0.0) {
+        return false;
+    }
+    return $sale->promo_code_id || ((float) $sale->discount_amount > 0
+        && DB::table('hot_rocks_redemptions')->where('sale_id', $sale->id)->exists());
 }
 
 function settleFinalFreeCheckout(object $record, Sale $sale): void

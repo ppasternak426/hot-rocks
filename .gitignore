@@ -31,3 +31,6 @@ hot-rocks-booking-smtp.secret
 hot-rocks-no-reply-smtp.secret
 hot-rocks-pending.json
 hot-rocks-webhook.secret
+
+# Private voucher import outside release directories
+/hot-rocks-vouchers.json
