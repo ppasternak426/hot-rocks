@@ -79,7 +79,7 @@ function requireSalesReady(): void
     }
 }
 
-function sendBookingMessage(array $settings, string $recipient, string $subject, string $text): void
+function sendBookingMessage(array $settings, string $recipient, string $subject, string $text, ?string $html = null): void
 {
     // Use only the dedicated SMTP transport. Native Schedule notifications remain suppressed.
     $smtp = liveMailConfig($settings);
@@ -87,7 +87,10 @@ function sendBookingMessage(array $settings, string $recipient, string $subject,
     $transport->setUsername($smtp['username']);
     $transport->setPassword($smtp['password']);
     $message = (new Symfony\Component\Mime\Email())
-        ->from(BOOKING_SENDER)->replyTo(BOOKING_REPLY_TO)->to($recipient)->subject('Hot Rocks Sauna · '.$subject)->text($text);
+        ->from(new Symfony\Component\Mime\Address(BOOKING_SENDER, 'The Hot Rocks Sauna'))->replyTo(BOOKING_REPLY_TO)->to($recipient)->subject($subject.' | The Hot Rocks Sauna')->text($text);
+    if ($html !== null) {
+        $message->html($html);
+    }
     if (!$transport->send($message)) {
         throw new RuntimeException('SMTP did not accept the message');
     }

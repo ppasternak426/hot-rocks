@@ -5,3 +5,4 @@ for file in *.php; do
   php8.3 -l "$file"
 done
 php8.3 check-bookings.php
+php8.3 check-email.php

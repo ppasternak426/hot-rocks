@@ -2,11 +2,17 @@
 
 This guide records the redesign setup for future maintainers and agents, including checks from 26–27 November 2026. Update it when integrations, access requirements or deployment procedures change. Date new verification and keep secret values and personal booking data out of the repository.
 
+## Booking emails · 23 December 2026
+
+The Hot Rocks Sauna sends multipart HTML and plain text through the existing Schedule worker. The private adapter uses booking-email.php for rendering, preview-messages.php for booking data and delivery history, and activation.php for SMTP. Deploy these together outside public_html under the worker lock. Preserve the private settings and delivery history. Run php check-email.php for offline checks. Pass Confirmed, Changed, Reminder or Cancelled as an argument to print a sample HTML email without sending it.
+
+The four marked samples arrived in the operator Gmail inbox. The production worker check ran against empty booking tables with sales closed. Samples exercised rendering and SMTP, with no sale, payment or customer delivery. Verify live order data on the first authorised booking. The worker uses local session times, captured totals or manual payment records and recorded refunds. Cancellation alone does not confirm a refund. Keep the address, map, packing list and towel fee in sync with approved business information.
+
 ## Release controls as of 23 December 2026
 
 **Astro is live. Sales remain closed.** [Production release](https://github.com/ppasternak426/hot-rocks/actions/runs/51308973427) deployed 6b93287. SITE_RELEASE_MODE is auto and APEX_READY is true. Both www and preview redirect to the apex with HTTP 301. Keep hostinger-preview for Studio. Do not run a preview deployment over its redirect.
 
-Schedule uses a separate production database with the Hot Rocks Sauna calendar assigned to the administrator. The live Stripe destination is active, sales_open is false and verified_digest is empty. The activation check reached Gmail. The public catalogue returned no dates. Never remove the live settings to pause sales. The historical sandbox notes below describe earlier states.
+Schedule uses a separate production database with the Hot Rocks Sauna calendar assigned to the administrator. The live Stripe destination is active, sales_open is false and verified_digest was approved on 23 December 2026 after the operator received the SMTP check and confirmed the signing secret source and absence of rotation. The server matched the configured signing secret to the private staged copy, checked the active destination, found no orders or manual entries and verified approval after writing. The temporary cron entry was removed. The regular worker ran again with no console output. Stripe showed no LIVE deliveries. GET returned 405 and an unsigned POST returned 400. A genuine signed LIVE delivery and a customer booking message remain unverified. The activation check reached Gmail. The public catalogue returned no dates. Never remove the live settings to pause sales. The historical sandbox notes below describe earlier states.
 
 The initial schema creation succeeded but the first insert transaction rolled back with SQLSTATE 23000. For a clean import, insert the administrator with a null default_role_id, then the owned role and membership. Set the default calendar inside the same transaction. The follow-up verified all 148 tables and committed the owner, membership, migration metadata and dated settings without test orders or sessions. Keep the two databases separate.
 

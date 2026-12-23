@@ -2,6 +2,8 @@
 
 ## Project
 
+Always use the full brand name **The Hot Rocks Sauna**, including “The”, in all customer-facing copy, email subjects, sender names, templates and documentation. Preserve existing technical identifiers and external account names.
+
 Redesign https://thehotrockssauna.co.uk/ for mobile and desktop. This repository is an Astro + TypeScript + Bun + Tailwind CSS foundation; it is not yet the finished site. Read `docs/project-brief.md` before making product or content decisions.
 
 Read `docs/maintenance.md` for the current integration and deployment context. Update it when the setup or maintenance procedures change, and label unverified details.
