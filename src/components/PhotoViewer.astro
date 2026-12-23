@@ -101,6 +101,46 @@
       });
     });
     if (links.length > 1) {
+      let start: Touch | undefined;
+      const zoomed = () => (window.visualViewport?.scale ?? 1) > 1;
+      viewer.addEventListener(
+        "touchstart",
+        (event) => {
+          start =
+            event.touches.length === 1 &&
+            event.target instanceof HTMLImageElement &&
+            !zoomed()
+              ? event.touches[0]
+              : undefined;
+        },
+        { passive: true },
+      );
+      viewer.addEventListener("touchcancel", () => {
+        start = undefined;
+      });
+      viewer.addEventListener(
+        "touchend",
+        (event) => {
+          const origin = start;
+          start = undefined;
+          const end = event.changedTouches[0];
+          if (
+            !origin ||
+            !end ||
+            end.identifier !== origin.identifier ||
+            zoomed()
+          )
+            return;
+          const dx = end.clientX - origin.clientX;
+          const dy = end.clientY - origin.clientY;
+          if (Math.abs(dx) < 44 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+          // Suppress the synthetic click that would close the viewer.
+          if (event.cancelable) event.preventDefault();
+          const step = dx < 0 ? 1 : -1;
+          void show(index + step, step);
+        },
+        { passive: false },
+      );
       for (const [selector, step] of [
         [".prev", -1],
         [".next", 1],
