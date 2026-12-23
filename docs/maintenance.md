@@ -10,6 +10,15 @@ The restricted LIVE key now has Write for Charges and Refunds, Checkout Sessions
 
 The public favicon uses the existing logo embedded in /favicon.svg with an ICO fallback. Refresh both link versions when replacing the artwork. Keep the apple touch icon in sync.
 
+## Schedule database recovery
+
+The 23 December 2026 pre-opening export passed a separate [restore drill](booking-verification.md). This snapshot covers the database only. Keep the matching application version, private configuration, credentials and any uploaded files separately protected. A database export does not roll back Stripe or email.
+
+1. Select the Schedule website in hPanel. Verify the production database name against the private configuration before opening phpMyAdmin. Export SQL for all tables with structure and data. For an active service use a consistent snapshot and account for concurrent worker writes.
+2. Keep the export outside Git, shared folders and web roots. Use a private directory on encrypted storage, restrict the SQL and SHA-256 manifest to the owner and verify the checksum before use.
+3. Restore only into an empty isolated instance with networking, workers and outbound integrations disabled. Check every table, reconcile starts, blocked capacity, voucher limits, sales, outstanding checkouts and redemptions against the snapshot time. Stop the instance and remove the temporary data afterwards.
+4. Production recovery requires separate approval. Preserve current data first and account for orders, vouchers, messages and Stripe changes since the snapshot. Never overwrite newer transactions with a pre-opening export.
+
 ## Calendar and contact updates · 23 December 2026
 
 Schedule now contains dated sessions from the owner’s timetable. Do not regenerate existing weekends. Some closed entries protect legacy bookings only. Check these before using any bulk reopen action. Preserve the blocks when editing times. Blocks use no customer details and do not trigger payments or mail. Only the owner-approved timetable supplies new dates.
@@ -205,7 +214,7 @@ The private hot-rocks-pending.json contains account and endpoint IDs, the curren
 }
 ```
 
-3. Confirm the restricted key permits account and webhook endpoint reads as well as required Checkout Sessions and PaymentIntents operations. From the private adapter folder run `/opt/alt/php83/usr/bin/php check-activation.php OPERATOR_EMAIL` with an authorised test inbox. This reads the Stripe account and endpoint configuration, checks the database and sends a delivery check. It makes no payment. Confirm receipt, check the exact signing secret independently in Stripe and verify the worker. Stripe endpoint metadata alone cannot verify the signing secret. Verify payment capture, webhooks and email in sandbox before switching. Test refunds separately before go-live.
+3. Confirm the restricted key permits account and webhook endpoint reads as well as required Checkout Sessions and PaymentIntents operations. From the private adapter folder run `/opt/alt/php83/usr/bin/php check-activation.php OPERATOR_EMAIL` with an authorised test inbox. This reads the Stripe account and endpoint configuration, checks the database and sends a delivery check. It makes no payment. Confirm receipt, check the exact signing secret independently in Stripe and verify the worker. Stripe endpoint metadata alone cannot verify the signing secret. Verify payment capture, webhooks and email in sandbox before switching. Test refunds in sandbox only. Follow the [first genuine LIVE reservation procedure](production-launch.md#first-genuine-live-reservation) for production monitoring.
 4. Only after verification copy the printed digest into `verified_digest` privately. This enables worker messages for live records, even with new sales paused. No test bookings or blocks should get email. The worker retries failed deliveries on later runs. Check logs and inboxes for duplicates if SMTP accepted a message before the history insert failed. The existing hot_rocks_preview_mail table stores delivery history.
 5. Keep `sales_open` false until explicit launch approval. Set true atomically when ready. Changes to credentials, SMTP or other bound settings require fresh verification. To pause, set only `sales_open` to false. Keep the file, webhook and worker in place to settle existing reservations. Removing the file selects the preview origin and sandbox mode.
 6. Before release, lint all adapter PHP with PHP 8.3, run `php check-bookings.php`, render the Blade forms on desktop and mobile and exercise reserve, duplicate reference, group capacity, overlapping starts, close, reopen and release. Verify that a block generates neither a sale nor a message. Rehearse invalid keys, wrong Stripe mode, unapproved SMTP settings, paused sales and checkout return handling.
@@ -222,7 +231,7 @@ Cancellation requests go to contact@thehotrockssauna.co.uk. Record receipt time 
 
 ### Owner actions on online bookings
 
-Deploy owner-online.php before manage-bookings.php together with the management view, final-checkout.php, final-promo.php and preview-messages.php. The authenticated owner route serialises each checkout and locks the calendar for inventory updates. Refund requests persist before contacting Stripe. A timeout requires an explicit status check. The restricted key has the required write setting. Verify execution on an authorised order. No automatic retries of uncertain refunds. Verify delivery through the scheduled worker. See the owner calendar guide for exceptions.
+Deploy owner-online.php before manage-bookings.php together with the management view, final-checkout.php, final-promo.php and preview-messages.php. The authenticated owner route serialises each checkout and locks the calendar for inventory updates. Refund requests persist before contacting Stripe. A timeout requires an explicit status check. The restricted key has the required write setting. Verify execution only when a genuine order needs an authorised refund. No automatic retries of uncertain refunds. Verify delivery through the scheduled worker. See the owner calendar guide for exceptions.
 
 ### Legal pages
 

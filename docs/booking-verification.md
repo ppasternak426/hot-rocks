@@ -1,5 +1,23 @@
 # Booking verification
 
+## 23 December 2026 · Final closed-sales preflight
+
+- Exported all 148 production Schedule tables from MariaDB 12.3.4 at 20:51 UTC. Verified the private SHA-256 manifest. The unmodified SQL restored into an isolated MySQL 8.4.9 instance over a private Unix socket with networking disabled. All 148 tables passed mysqlcheck. This was a database recovery drill, not a full application recovery.
+- Recomputed the timetable and voucher checksums from the restored database. Both matched the audit below. All nine legacy blocks matched by start, type and quantity. The three protected starts remained closed. Sales, checkouts, redemptions and failed jobs each had zero rows.
+- Both production cron jobs were scheduled every minute and showed recent runs. Laravel reported the queue completed. The booking worker printed no output. No customer email was triggered by this check.
+- All 24 sitemap pages matched [the public release](https://github.com/ppasternak426/hot-rocks/actions/runs/51433446592) byte for byte. The published Sanity revision matched. The route verifier passed, including redirects and the error page.
+- Public catalogue and dates were empty. An empty checkout request returned 403. The API allowed the apex origin and rejected preview with 403. Anonymous management access redirected to login. Webhook GET returned 405 and an unsigned POST returned 400. These checks do not prove successful signed LIVE delivery.
+
+## 23 December 2026 · Concurrent last-use audit
+
+Two instrumented batches of 12 races passed on separate local MySQL 8.4.9 databases with PHP 8.3 and Illuminate Database 12. Each pair of independent PHP workers quoted the same synthetic voucher with one remaining use, then started together on different eligible sessions. MySQL reported an actual lock wait in all 24 races.
+
+- 16 races used the deployed reserveFinalCheckout transaction. Eight exercised applyFinalPromo directly inside transactions to check the voucher lock independently of the calendar lock.
+- Both zero balances and £15.50 residual balances passed. Each pair produced one successful reservation and one FinalPromoUnavailable rejection. Only one sale, redemption and fixture stock increment persisted. The checkout path retained one checkout record per pair.
+- A simulated manual capture was replayed without a duplicate capture. Pending refund kept the order paid. After successful reconciliation there was one refund and the sale became refunded. The restored voucher was accepted exactly once and then rejected on reuse.
+
+The isolated fixture used production copies of final-checkout.php, final-promo.php and owner-online.php with synthetic inventory, service and provider doubles. It did not exercise hosted HTTP requests, the native ticket observer, actual Stripe payments, signed webhook delivery or SMTP. See the [first genuine order procedure](production-launch.md#first-genuine-live-reservation).
+
 ## 23 December 2026 · Closed production audit
 
 Read-only checks against the archived Appointments tables and the separate production Schedule database. No order, redemption, payment, refund or customer message was created. Approval for the two published policies came from Jacek via the operator.

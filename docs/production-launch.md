@@ -13,11 +13,21 @@
 - [x] Restored “Meet Jacek and Andrea” in Sanity at 10:41:28 UTC. The [automatic restoration](https://github.com/ppasternak426/hot-rocks/actions/runs/51312062762) started at 10:41:30. Both builds and uploads passed. Verified the original heading and matching new revision with and without a query string. The public catalogue still returned zero services.
 - [x] Verified the [main release](https://github.com/ppasternak426/hot-rocks/actions/runs/51428104720) for the legal pages.
 
-### Remaining launch gates
+### Readiness and release decision
 
-- [ ] Keep public checkout paused. Verify a fresh private Schedule backup and arrange a controlled test with explicit authorisation and access limited to the tester. An unlisted public URL is insufficient.
-- [ ] Confirm payment, signed delivery, one booking, one confirmation, stock, move, full refund, voucher restoration and cancellation notice. Check simultaneous attempts to spend the final voucher use in an isolated test. Reconcile any payment before retrying.
-- [ ] Recheck the protected starts, worker and empty public catalogue. Obtain explicit go-live approval, open only agreed inventory and monitor the first orders. If discrepancies appear, pause new sales while keeping webhook reconciliation active.
+- [x] [Last-use voucher contention and simulated refund](booking-verification.md) passed in an isolated MySQL instance.
+- [x] [Private production backup and isolated restore](booking-verification.md) verified. Protected starts, voucher totals, scheduled jobs, public release and closed checkout checked on 23 December 2026.
+- [ ] Obtain explicit go-live approval. Leave sales closed until then. At opening, confirm the verified configuration is still current, recheck workers and reserved places, and repeat the backup if booking data changed.
+
+Rehearse any further payment or refund tests only in a Stripe sandbox with test credentials and synthetic data. [Stripe testing rules](https://docs.stripe.com/testing#use-test-cards) prohibit live-mode testing with real payment details.
+
+### First genuine LIVE reservation
+
+1. Keep public checkout paused until approval. Do not bypass the pause or create a synthetic LIVE booking. A private invitation alone does not make a test purchase genuine.
+2. After approval, monitor the first genuine order. Record the booking reference privately. Match the session, guests and net GBP amount in Schedule to the Stripe Checkout Session and PaymentIntent. A zero balance needs no card payment.
+3. For a card payment, confirm one capture, a successful signed webhook delivery to the production endpoint, one paid booking, correct remaining capacity across overlapping starts and one confirmation email. Verify these separately. A browser return alone is insufficient.
+4. Only refund when due on a genuine order and authorised. Match the request time, reference, amount actually paid and any voucher. Use Manage bookings once. On uncertainty, keep places held and check the existing refund in Stripe before using **Check refund and complete cancellation**. Never repeat a refund to resolve a timeout.
+5. After a confirmed full refund check the final status, released places, voucher availability at original expiry and one cancellation message. If results disagree, pause new sales while keeping webhook and worker reconciliation active.
 
 ### Historical preflight · 23 December 2026
 
