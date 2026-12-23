@@ -293,7 +293,7 @@ header('X-Robots-Tag: noindex, nofollow');
 header('Vary: Origin');
 $origin = $_SERVER['HTTP_ORIGIN'] ?? '';
 if (!in_array($origin, PREVIEW_ORIGINS, true)) {
-    sendJson(['error' => 'Open the Hot Rocks booking preview to continue.'], 403);
+    sendJson(['error' => 'Open the booking page for The Hot Rocks Sauna to continue.'], 403);
 }
 header('Access-Control-Allow-Origin: '.$origin);
 header('Access-Control-Allow-Methods: GET, POST, OPTIONS');

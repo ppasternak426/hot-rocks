@@ -31,7 +31,7 @@ final class HotRocksDatedNativeGuard
             $numericIds = array_map(static fn (string $id) => UrlUtils::decodeId($id), $ids);
             if ($route->parameter('subdomain') === SHARED_SCHEDULE
                 || Event::query()->whereIn('id', $numericIds)->where('creator_role_id', bookingSchedule(SHARED_SCHEDULE)->id)->exists()) {
-                abort(409, 'Use the Hot Rocks booking page to reserve sauna tickets.');
+                abort(409, 'Use the booking page for The Hot Rocks Sauna to reserve sauna tickets.');
             }
 
             return $next($request);

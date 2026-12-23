@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Manage bookings · Hot Rocks Sauna</title>
+    <title>Manage bookings · The Hot Rocks Sauna</title>
     <style>
         :root { color-scheme: light; color: #242824; background: #f7f7f4; font: 1rem/1.5 system-ui, sans-serif; }
         body { margin: 0; }

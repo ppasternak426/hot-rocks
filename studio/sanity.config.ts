@@ -5,7 +5,7 @@ import {schemaTypes} from './schemaTypes'
 
 export default defineConfig({
   name: 'default',
-  title: 'Hot rocks',
+  title: 'The Hot Rocks Sauna',
 
   projectId: 'mdwbejwr',
   dataset: 'production',
