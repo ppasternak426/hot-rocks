@@ -1,3 +1,4 @@
+import {legalTypes} from './legal'
 import {bookingResource, bookingSettings} from './booking'
 import {ticketedSessionType} from './ticketedSessionType'
 import {contentTypes} from './contentTypes'
@@ -16,5 +17,6 @@ export const schemaTypes = [
   ticketedSessionType,
   homepageSessionsType,
   homepageOpinionsType,
+  ...legalTypes,
   ...contentTypes,
 ]

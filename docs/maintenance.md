@@ -215,3 +215,7 @@ Cancellation requests go to contact@thehotrockssauna.co.uk. Record receipt time 
 ### Owner actions on online bookings
 
 Deploy owner-online.php before manage-bookings.php together with the management view, final-checkout.php, final-promo.php and preview-messages.php. The authenticated owner route serialises each checkout and locks the calendar for inventory updates. Refund requests persist before contacting Stripe. A timeout requires an explicit status check. Confirm the restricted key can create refunds before live use. No automatic retries of uncertain refunds. Verify delivery through the scheduled worker. See the owner calendar guide for exceptions.
+
+### Legal pages
+
+Edit the published Sanity singletons bookingTerms (/terms/) and privacyPolicy (/privacy/). Update the date, separate paragraphs with blank lines and publish. The site uses Visit and contact for the postal address, email and phone. Check both pages and booking links after the production build. Preserve the wording applicable to earlier purchases. The initial text combines the August 2026 WordPress terms with the current booking rules. Owner review remains outstanding for trader/controller identity, late cancellation losses, voucher conditions, provider safeguards and retention practice. Publication does not enable sales.

@@ -214,3 +214,14 @@ export async function getGalleryContent() {
     ),
   );
 }
+
+const legalSchema = z.object({
+  title: text,
+  intro: text,
+  updated: z.iso.date(),
+  sections: z.array(z.object({ _key: text, heading: text, body: text })).min(1),
+});
+
+export async function getLegalContent(id: "bookingTerms" | "privacyPolicy") {
+  return legalSchema.parse(await fetchContent(id, ""));
+}

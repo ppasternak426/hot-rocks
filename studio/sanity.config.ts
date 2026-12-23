@@ -28,6 +28,8 @@ export default defineConfig({
     newDocumentOptions: (options) =>
       options.filter((option) => option.templateId !== 'ticketedSessionType'),
     singletons: [
+      defineSingleton({documentId: 'bookingTerms', schemaType: 'bookingTerms', title: 'Terms and Conditions'}),
+      defineSingleton({documentId: 'privacyPolicy', schemaType: 'privacyPolicy', title: 'Privacy Policy'}),
       defineSingleton({
         documentId: 'bookingSettings',
         schemaType: 'bookingSettings',
