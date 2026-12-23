@@ -9,7 +9,9 @@
 - [x] Verified the production calendar, live Stripe destination, activation checks, delivery to the operator inbox, apex CORS and preview rejection. No live charge, refund or signed live delivery was tested.
 - [x] Enabled auto publication and verified the variables. Retired preview with a path and query preserving 301. Checked a fragment in Chrome. Studio remains available.
 - [ ] Before opening sales, reconcile historical bookings and vouchers with the owner, reserve occupied seats, verify overlapping availability, prices and capacity, and confirm the live signing secret and delivery approval. Keep checkout closed until the owner agrees. Monitor the first authorised live booking.
-- [ ] Observe a subsequent automatic code release and Sanity publication. The launch used manual dispatch.
+- [x] On 23 December 2026 the original Sanity webhook reached the [skipped preview workflow](https://github.com/ppasternak426/hot-rocks/actions/runs/51310808196). Retargeted it to production. Publishing “Meet Jacek and Andrea!” at 10:40:13 UTC triggered the [production deployment](https://github.com/ppasternak426/hot-rocks/actions/runs/51311823047) at 10:40:15. Verified the new heading and revision on /about/ and /content-revision.txt.
+- [x] Restored “Meet Jacek and Andrea” in Sanity at 10:41:28 UTC. The [automatic restoration](https://github.com/ppasternak426/hot-rocks/actions/runs/51312062762) started at 10:41:30. Both builds and uploads passed. Verified the original heading and matching new revision with and without a query string. The public catalogue still returned zero services.
+- [ ] Observe the next automatic code release from a relevant main push. The webhook test covered content releases only.
 
 ### 23 December 2026 · Preflight
 

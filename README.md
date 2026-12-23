@@ -34,7 +34,7 @@ Open [Sanity Studio](http://localhost:3333/) and sign in with a Sanity account t
 - Build the website from the repository root with `bun run build` and publish the root `dist/` directory.
 - To publish the editor to Sanity hosting, run `bun run deploy` from `studio/` while signed in. This deploys the Studio and its schema separately from Astro.
 - The current custom-domain Studio is hosted on Hostinger. Use the [maintenance guide](docs/maintenance.md) for its build and hosting configuration.
-- Publishing content in Studio takes effect on the public site after the next Astro build and deployment. Once a site host is selected, connect its production deploy hook to a Sanity webhook for create, update and delete events in the `production` dataset. Filter out drafts and keep the deploy-hook URL in Sanity webhook settings.
+- Publishing in Sanity Studio triggers a production build and deployment through GitHub Actions. Drafts are excluded. Scheduled checks run every 15 minutes as a fallback. See [release controls](docs/maintenance.md#release-controls-as-of-23-december-2026) and [verification results](docs/production-launch.md#cutover-checklist).
 - Verify the webhook on the deployed redesign by publishing an approved edit, checking that the host completes a fresh build, and confirming the resulting public content. A homepage featured selection should appear in precisely the order set in Studio.
 - Serve Astro’s generated `404.html` with HTTP 404 for missing routes. Configure a permanent host redirect from `/about-us/` to `/sessions/` if supported. The static build also includes a redirect page.
 
