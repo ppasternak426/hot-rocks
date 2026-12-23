@@ -18,7 +18,7 @@ foreach (['Confirmed', 'Changed', 'Reminder', 'Cancelled'] as $kind) {
     }
     $mail = bookingEmail($kind, $data, true);
     foreach (['text', 'html'] as $part) {
-        foreach (['TEST ONLY', 'The Hot Rocks Sauna', 'DEMO-123', '£15.50', 'Alex Example', $data['start']->format('H:i')] as $value) {
+        foreach (['contact@thehotrockssauna.co.uk', 'TEST ONLY', 'The Hot Rocks Sauna', 'DEMO-123', '£15.50', 'Alex Example', $data['start']->format('H:i')] as $value) {
             if (!str_contains($mail[$part], $value)) {
                 throw new RuntimeException("Missing $value in $kind $part");
             }

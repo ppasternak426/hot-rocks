@@ -85,7 +85,7 @@ function bookingEmail(string $kind, array $data, bool $sample = false): array
     }
     $help = $cancelled ? 'Questions about your cancellation or a refund?' : 'Any questions?';
     $signoff = $cancelled ? 'We hope to welcome you another time.' : 'See you soon!';
-    $text .= "\n$help Reply to this email or visit $site/visit/#contact\n\n$signoff\nThe Hot Rocks Sauna team\n$site";
+    $text .= "\n$help Email contact@thehotrockssauna.co.uk or visit $site/visit/#contact\n\n$signoff\nThe Hot Rocks Sauna team\n$site";
     $html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
 <body style="margin:0;background:#e9dbc4;color:#2b1d17"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center">
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;background:#faf4e9;color:#2b1d17">
@@ -95,7 +95,7 @@ function bookingEmail(string $kind, array $data, bool $sample = false): array
 <h1 style="font:normal 34px/1.2 Georgia,serif;color:#faf4e9;margin:12px 0 4px">'.$title.'</h1></td></tr>
 <tr><td style="padding:24px 6%;font:16px/1.55 Arial,sans-serif">'.($sample ? '<p style="color:#783d16"><strong>'.$notice.'</strong></p>' : '').
 $escape($greeting).'<p>'.$intro.'</p>'.$body.
-'<p style="border-top:1px solid #c8b8a1;padding-top:20px">'.$help.' Reply to this email or <a style="color:#543d32" href="'.$site.'/visit/#contact">get in touch</a>.</p>'.
+'<p style="border-top:1px solid #c8b8a1;padding-top:20px">'.$help.' Email <a style="color:#543d32" href="mailto:contact@thehotrockssauna.co.uk">contact@thehotrockssauna.co.uk</a> or <a style="color:#543d32" href="'.$site.'/visit/#contact">get in touch</a>.</p>'.
 $signoff.'<br><strong>The Hot Rocks Sauna team</strong></td></tr>
 <tr><td align="center" bgcolor="#2b1d17" style="padding:20px;font:15px Arial,sans-serif"><a style="color:#ebbf75" href="'.$site.'/">thehotrockssauna.co.uk</a></td></tr>
 </table></td></tr></table></body></html>';

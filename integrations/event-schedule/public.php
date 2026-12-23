@@ -105,11 +105,21 @@ function occurrence(Event $event, CarbonImmutable $day, array $booking, int $not
     ];
 }
 
+// Exclusive end in local calendar time. Sanity may shorten the four-month window.
+function bookingHorizonEnd(CarbonImmutable $today): CarbonImmutable
+{
+    if (!defined('HOT_ROCKS_FINAL_SCHEDULE') || !datedInventoryEnabled()) {
+        return $today->addDays(BOOKING_HORIZON);
+    }
+
+    return min($today->addMonthsNoOverflow(4), $today->addDays(datedCatalog()['days']));
+}
+
 function availability(array $booking, int $guests, bool $includeSoldOut = false): array
 {
     $final = defined('HOT_ROCKS_FINAL_SCHEDULE');
     $today = CarbonImmutable::today(BOOKING_TIMEZONE);
-    $horizon = $today->addDays(defined('HOT_ROCKS_FINAL_SCHEDULE') && datedInventoryEnabled() ? datedCatalog()['days'] : BOOKING_HORIZON);
+    $horizon = bookingHorizonEnd($today);
     if ($booking['kind'] === 'appointment') {
         $slots = [];
         $earliest = CarbonImmutable::now(BOOKING_TIMEZONE)->addMinutes(CHECKOUT_WINDOW_MINUTES);
@@ -193,7 +203,7 @@ function findBookableTicketEvent(array $booking, int $guests, string $slot, int 
     $day = CarbonImmutable::parse($date, BOOKING_TIMEZONE);
     $today = CarbonImmutable::today(BOOKING_TIMEZONE);
     $final = defined('HOT_ROCKS_FINAL_SCHEDULE');
-    if ($day->toDateString() !== $date || $day->lt($today) || $day->gte($today->addDays(defined('HOT_ROCKS_FINAL_SCHEDULE') && datedInventoryEnabled() ? datedCatalog()['days'] : BOOKING_HORIZON))
+    if ($day->toDateString() !== $date || $day->lt($today) || $day->gte(bookingHorizonEnd($today))
         || ($final && $date < FINAL_OPENING_DATE)) {
         return null;
     }
@@ -325,13 +335,20 @@ try {
             : previewPaymentStatus($attempt, $action === 'cancel_checkout');
         sendJson($result, $status);
     }
+    // Keep scheduled inventory private during a pause. Existing payments above still reconcile.
+    if (($live = liveSettings()) !== null && ($live['sales_open'] ?? false) !== true) {
+        if ($method === 'GET') {
+            sendJson($action === 'catalog' ? ['mode' => 'dated', 'services' => []] : []);
+        }
+        sendJson(['error' => 'Online bookings are currently closed.'], 403);
+    }
     if ($method === 'GET' && $action === 'catalog' && defined('HOT_ROCKS_FINAL_SCHEDULE')) {
         eventScheduleApp();
         if (!datedInventoryEnabled()) {
             sendJson(['mode' => 'legacy']);
         }
         $today = CarbonImmutable::today(BOOKING_TIMEZONE);
-        $active = datedEntriesBetween($today, $today->addDays(defined('HOT_ROCKS_FINAL_SCHEDULE') && datedInventoryEnabled() ? datedCatalog()['days'] : BOOKING_HORIZON))->reorder()->select('hr.service')->distinct()->toBase()->pluck('hr.service');
+        $active = datedEntriesBetween($today, bookingHorizonEnd($today))->reorder()->select('hr.service')->distinct()->toBase()->pluck('hr.service');
         $services = [];
         foreach (array_intersect(array_keys(datedTicketTypes()), $active->all()) as $id) {
             $type = datedTicketTypes()[$id] ?? null;

@@ -2,6 +2,12 @@
 
 This guide records the redesign setup for future maintainers and agents, including checks from 26–27 November 2026. Update it when integrations, access requirements or deployment procedures change. Date new verification and keep secret values and personal booking data out of the repository.
 
+## Calendar and contact updates · 23 December 2026
+
+Schedule now contains dated sessions from the owner’s timetable. Do not regenerate existing weekends. Some closed entries protect legacy bookings only. Check these before using any bulk reopen action. Preserve the blocks when editing times. Blocks use no customer details and do not trigger payments or mail. Only the owner-approved timetable supplies new dates.
+
+The public API uses the earlier of four calendar months from today in Europe/London (exclusive end, clamped to the last day of the target month) and the Sanity daysAhead limit, now 123. A paused live configuration returns an empty catalogue and no dates. Existing payment reconciliation continues. Production defaults are 10 minutes for regular sessions and 24 hours for Forest View. Lough View remains contact-only. Each email links to contact@thehotrockssauna.co.uk and the contact page. The same address remains the Reply-To destination.
+
 ## Booking emails · 23 December 2026
 
 The Hot Rocks Sauna sends multipart HTML and plain text through the existing Schedule worker. The private adapter uses booking-email.php for rendering, preview-messages.php for booking data and delivery history, and activation.php for SMTP. Deploy these together outside public_html under the worker lock. Preserve the private settings and delivery history. Run php check-email.php for offline checks. Pass Confirmed, Changed, Reminder or Cancelled as an argument to print a sample HTML email without sending it.
