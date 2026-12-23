@@ -4,7 +4,7 @@ Use [Manage bookings](https://schedule.thehotrockssauna.co.uk/manage-bookings) f
 
 ## 1. Find a session and check availability
 
-**Start with the date.** Choose the date, select **View date** and check the heading above the start time. Look at booked or held places, manual bookings and protected places before changing anything.
+**Start with the date.** In **Schedule**, select a day or use **Jump to date** and **View date**. A dot marks scheduled sessions, including closed ones. The selected date stays above the list as you scroll. Use the date arrows to move one day at a time. Look at booked or held places, manual bookings and protected places before changing anything.
 
 **Check the shared sauna.** The main sauna has 15 places across overlapping shared sessions. A two-hour booking occupies both hours. If 12 guests are booked for the second hour, at most three more can attend a two-hour session that covers it. A displayed ticket count is not a promise of availability.
 
@@ -14,7 +14,7 @@ Use [Manage bookings](https://schedule.thehotrockssauna.co.uk/manage-bookings) f
 
 ## 2. Add dates and planned closures
 
-**Create a weekend.** Choose the Friday of an empty weekend, select **Weekend template**, then **View date**. Review every row before pressing **Create weekend** once. Check all three days afterwards. When public sales are on, eligible starts can sell immediately.
+**Create a weekend.** Choose the Friday of an empty weekend. In **Weekend templates**, choose a template and select **Use in schedule**. Expand **Weekend** under the calendar and check the dates and template name. Review every row before pressing **Create weekend** once. Check all three days afterwards. When public sales are on, eligible starts can sell immediately.
 
 **Skip closed weekends.** Leave a planned closure empty. Never recreate an imported weekend. If a weekend already contains sessions, use **Add session or event** for individual missing starts. Closed entries still count as existing sessions.
 
@@ -33,6 +33,8 @@ Use [Manage bookings](https://schedule.thehotrockssauna.co.uk/manage-bookings) f
 **Check Candlelight carefully.** The 3 January 2027 event has 12 tickets. The Studio default is one. Enter the intended quantity explicitly for any new event. For website policy changes open **Terms and Conditions** or **Privacy Policy**, update the wording and date, publish and check the public page.
 
 ## 4. Protect existing guests and take manual bookings
+
+**Read the guest list.** Each booking shows the lead name, source, party size, amount and payment status. Expand the name for actions. **Cancelled and refunded** contains past online orders for that session. Check any **Check refund** warning before acting.
 
 **Previous bookings.** Appointments is the reference for earlier guests. Their places are already protected in Schedule. Do not enter them again or reduce the ticket total. A block holds capacity without creating a payment or emailing a guest.
 
@@ -56,7 +58,7 @@ Use [Manage bookings](https://schedule.thehotrockssauna.co.uk/manage-bookings) f
 
 ## 6. Issue vouchers and handle exceptions
 
-**Create a voucher.** In **Create discount**, enter a unique private code. Choose **GBP off order**, enter the amount in pounds and set **GBP voucher uses**. One use is the default. Set **Expiry** to the agreed last redemption date. New gift vouchers normally last six months unless another date was agreed.
+**Create a voucher.** In **Discounts**, enter a unique private code. Choose **GBP off order**, enter the amount in pounds and set **GBP voucher uses**. One use is the default. Set **Expiry** to the agreed last redemption date. New gift vouchers normally last six months unless another date was agreed.
 
 **Set the scope.** Under **Apply to** choose **All bookings**, **Session type**, **One start** or **Visit date range**. Select every eligible type or the relevant dates. Check the amount, scope and expiry before **Save discount**. Keep the issue record privately. Never publish codes in Studio.
 

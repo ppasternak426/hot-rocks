@@ -128,10 +128,11 @@ function showManageBookings(Request $request)
     $today = CarbonImmutable::today(BOOKING_TIMEZONE);
     $defaultFriday = $today->dayOfWeek === 5 ? $today : $today->next(CarbonImmutable::FRIDAY);
     $day = manageDate('date', $request->query('date', $defaultFriday->toDateString()));
-    $friday = $day->dayOfWeek === 5 ? $day : $day->previous(CarbonImmutable::FRIDAY);
-    if ($friday->lt($today) && $day->dayOfWeek !== 0 && $day->dayOfWeek !== 6) {
-        $friday = $defaultFriday;
-    }
+    $friday = match ($day->dayOfWeek) {
+        5 => $day,
+        6, 0 => $day->previous(CarbonImmutable::FRIDAY),
+        default => $day->next(CarbonImmutable::FRIDAY),
+    };
     $last = $day->dayOfWeek === 0 ? $day : $day->next(CarbonImmutable::SUNDAY);
     $days = [];
     for ($cursor = $day; $cursor->lte($last) && count($days) < 3; $cursor = $cursor->addDay()) {
@@ -144,9 +145,22 @@ function showManageBookings(Request $request)
     $library = manageTemplate();
     $selected = $request->query('template', $library['default']);
     abort_unless(is_string($selected) && isset($library['templates'][$selected]), 404);
+    $panel = $request->query('panel');
+    $panel = in_array($panel, ['templates', 'discounts'], true) ? $panel : 'schedule';
+    $scheduled = [];
+    if ($panel === 'schedule') {
+        $month = $day->startOfMonth();
+        $starts = datedEntriesBetween($month, $month->addMonth(), includeClosed: true)
+            ->select('events.starts_at')->toBase()->pluck('events.starts_at');
+        foreach ($starts as $start) {
+            $scheduled[CarbonImmutable::parse($start, 'UTC')->setTimezone(BOOKING_TIMEZONE)->toDateString()] = true;
+        }
+    }
+
     return response()
         ->view('hot-rocks-bookings::manage', [
             ...ownerOrders($days),
+            'panel' => $panel, 'scheduled' => $scheduled,
             'day' => $day, 'days' => $days, 'friday' => $friday, 'today' => $today,
             'canCreateWeekend' => $friday->gte($today) && !manageWeekendHasEntries($friday),
             'manual' => DB::table('hot_rocks_manual')->whereIn('event_id', collect($days)->flatten(1)->map(fn ($row) => $row[0]->id))
@@ -326,5 +340,10 @@ function updateManageBookings(Request $request)
         Illuminate\Support\Facades\Facade::clearResolvedInstance('request');
     }
 
-    return redirect()->route('hot-rocks.manage', ['date' => $day->toDateString(), 'template' => $request->input('template')])->with('hot-rocks-status', $message);
+    $editingTemplate = in_array($action, ['template-save', 'template-remove', 'copy-template', 'default-template'], true);
+    return redirect()->route('hot-rocks.manage', [
+        'date' => $day->toDateString(),
+        'template' => $action === 'copy-template' ? $request->input('name') : $request->input('template'),
+        'panel' => $editingTemplate ? 'templates' : ($action === 'discount' ? 'discounts' : 'schedule'),
+    ])->with('hot-rocks-status', $message);
 }

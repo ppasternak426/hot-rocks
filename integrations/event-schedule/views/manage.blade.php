@@ -5,45 +5,578 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Manage bookings · The Hot Rocks Sauna</title>
     <style>
-        :root { color-scheme: light; color: #242824; background: #f7f7f4; font: 1rem/1.5 system-ui, sans-serif; }
-        body { margin: 0; }
-        main { box-sizing: border-box; max-width: 60rem; margin: auto; padding: 1.5rem 1rem 4rem; }
-        h1 { margin: 0.6rem 0 1.2rem; font-size: 2rem; }
-        h2 { margin: 0 0 0.75rem; font-size: 1.25rem; }
-        h3 { margin: 0; font-size: 1rem; }
-        p { max-width: 65ch; margin: 0.4rem 0 0.8rem; }
-        section { border-top: 1px solid #c0c5bf; padding: 1.4rem 0; }
-        form { margin: 0; }
-        label { display: grid; gap: 0.2rem; font-weight: 600; }
-        a { color: #205342; text-underline-offset: 0.18em; }
-        input, select, button { box-sizing: border-box; min-height: 2.75rem; max-width: 100%; padding: 0.35rem 0.6rem; border: 1px solid #737d75; border-radius: 0.25rem; font: inherit; }
-        input, select { background: white; color: inherit; width: 100%; }
-        button { background: white; color: #233b30; cursor: pointer; font-weight: 650; }
-        button.primary { color: white; background: #254b3b; border-color: #254b3b; }
-        button:hover:not(:disabled) { box-shadow: inset 0 0 0 1px currentColor; }
-        button:disabled { opacity: 0.62; cursor: default; }
-        :focus-visible { outline: 3px solid #177b60; outline-offset: 3px; }
-        .line, .actions { display: flex; flex-wrap: wrap; align-items: end; gap: 0.6rem 1rem; }
-        .line { justify-content: space-between; }
-        .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: 0.75rem; margin: 0.75rem 0; }
-        .entries { list-style: none; padding: 0; margin: 0.75rem 0 0; }
-        .entry, details { padding: 0.75rem 0; border-top: 1px solid #d5dad3; }
-        .entry details { border: 0; padding-bottom: 0; }
-        summary { width: fit-content; padding: 0.3rem 0; cursor: pointer; font-weight: 600; }
-        .status { padding: 0.7rem 0.85rem; background: #e3eee6; }
-        .errors { padding: 0.7rem 0.85rem; background: #f5e6e2; color: #712b23; }
-        .errors ul { margin: 0.3rem 0; padding-left: 1.4rem; }
-        .month { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: .25rem; margin-block: 1rem; text-align:center; }
-        .month a { padding-block: .6rem; background: white; }
-        .month [aria-current] { color:white; background:#205342; }
-        .month span { color:#666; }
-        .muted { color: #4b554d; }
+        :root {
+          font:
+            1rem/1.45 system-ui,
+            sans-serif;
+          color: #202e27;
+          background: #f5f6f2;
+          --ink: #174b3c;
+          --rule: #d6ded7;
+          --soft: #edf3ee;
+          font-variant-numeric: tabular-nums;
+        }
+        * {
+          box-sizing: border-box;
+          min-width: 0;
+          overflow-wrap: anywhere;
+          scroll-margin-top: 7rem;
+        }
+        body,
+        h1,
+        h2,
+        h3,
+        h4,
+        ul {
+          margin: 0;
+        }
+        main {
+          max-width: 79rem;
+          margin: auto;
+          padding: 1.75rem clamp(1rem, 3vw, 2.5rem) 5rem;
+        }
+        h1 {
+          font-size: clamp(1.6rem, 3vw, 2.1rem);
+          letter-spacing: -0.03em;
+        }
+        h2 {
+          font-size: 1.4rem;
+          letter-spacing: -0.02em;
+        }
+        h3 {
+          font-size: 1.06rem;
+        }
+        h4 {
+          margin: 0.85rem 0 0.4rem;
+          font-size: 0.92rem;
+        }
+        a,
+        summary {
+          color: var(--ink);
+          font-weight: 620;
+          text-underline-offset: 0.2em;
+        }
+        a:hover,
+        summary:hover {
+          color: #08634c;
+        }
+        p {
+          max-width: 65ch;
+          margin: 0.7rem 0;
+        }
+        nav,
+        .line,
+        .actions,
+        .choices {
+          display: flex;
+          gap: 0.6rem 1rem;
+          align-items: center;
+          flex-wrap: wrap;
+        }
+        .line {
+          justify-content: space-between;
+        }
+        nav {
+          margin: 1rem 0 1.5rem;
+          border-bottom: 1px solid #bac8c0;
+          gap: 1.65rem;
+        }
+        nav a,
+        .choices a {
+          display: flex;
+          align-items: center;
+          min-height: 48px;
+          text-decoration: none;
+          border-bottom: 3px solid transparent;
+          color: #4b5c53;
+        }
+        nav [aria-current],
+        nav a:hover {
+          color: var(--ink);
+          border-color: currentColor;
+        }
+        .workspace {
+          display: grid;
+          grid-template-columns: 21rem minmax(0, 1fr);
+          gap: clamp(1rem, 3vw, 2.5rem);
+          align-items: start;
+        }
+        aside,
+        .library,
+        .entry,
+        .tools details[open] {
+          background: white;
+          border: 1px solid var(--rule);
+          border-radius: 12px;
+          padding: 1.1rem;
+        }
+        aside {
+          padding-block: 0.75rem;
+        }
+        .months,
+        .month {
+          display: grid;
+          grid-template-columns: repeat(7, 1fr);
+          text-align: center;
+          align-items: center;
+        }
+        .months {
+          grid-template-columns: 44px 1fr 44px;
+          margin-bottom: 0.6rem;
+        }
+        .months h2 {
+          font-size: 1.1rem;
+        }
+        .months a {
+          font-size: 1.65rem;
+        }
+        .month strong,
+        .muted,
+        .legend,
+        .history,
+        .capacity,
+        .slot span {
+          font-size: 0.89rem;
+          color: #526159;
+        }
+        .month strong {
+          margin-bottom: 0.4rem;
+        }
+        .month a,
+        .months a,
+        .month span {
+          display: grid;
+          place-items: center;
+          position: relative;
+          text-decoration: none;
+          height: 44px;
+          border-radius: 8px;
+        }
+        .month span {
+          color: #838982;
+        }
+        .month a:hover,
+        .months a:hover,
+        summary:hover,
+        .choices a:hover {
+          background: var(--soft);
+        }
+        .scheduled:after {
+          content: "";
+          position: absolute;
+          bottom: 4px;
+          width: 5px;
+          height: 5px;
+          border-radius: 50%;
+          background: currentColor;
+        }
+        .today {
+          border: 1px solid var(--ink);
+        }
+        .month [aria-current],
+        .choices [aria-current] {
+          background: var(--ink);
+          color: white;
+        }
+        .legend {
+          margin: 0.6rem 0;
+        }
+        aside details,
+        .slot,
+        .person {
+          border-top: 1px solid var(--rule);
+        }
+        .day {
+          position: sticky;
+          top: 0;
+          z-index: 2;
+          background: #f5f6f2;
+          padding: 0.65rem 0;
+          border-bottom: 1px solid var(--rule);
+        }
+        .day span {
+          font-size: 0.9rem;
+          color: #45574e;
+        }
+        .tools,
+        .controls {
+          display: flex;
+          gap: 0 1.2rem;
+          align-items: center;
+          flex-wrap: wrap;
+        }
+        .tools {
+          margin: 0.4rem 0 0.7rem;
+        }
+        .tools details:first-child:not([open]) summary {
+          background: var(--ink);
+          color: white;
+          padding-inline: 0.85rem;
+          border-radius: 7px;
+        }
+        .entries {
+          padding: 0;
+          list-style: none;
+        }
+        .entry {
+          margin-bottom: 1rem;
+          padding-bottom: 0.5rem;
+        }
+        .session {
+          display: grid;
+          grid-template-columns: 4rem 1fr auto;
+          gap: 0.25rem 0.8rem;
+        }
+        time {
+          white-space: nowrap;
+          font-size: 1.15rem;
+          font-weight: 720;
+          color: var(--ink);
+        }
+        .capacity {
+          text-align: right;
+        }
+        .capacity strong,
+        .capacity b {
+          display: block;
+          color: var(--ink);
+        }
+        .capacity strong {
+          font-size: 1.02rem;
+        }
+        summary {
+          cursor: pointer;
+          min-height: 44px;
+          padding: 0.65rem 0;
+        }
+        details[open] {
+          padding-bottom: 0.8rem;
+        }
+        .controls {
+          margin-top: 0.75rem;
+          border-top: 1px solid var(--rule);
+          font-size: 0.91rem;
+        }
+        .controls > form {
+          margin-left: auto;
+        }
+        .controls button[value="visibility"] {
+          border: 0;
+        }
+        .controls details[open],
+        .tools details[open] {
+          width: 100%;
+        }
+        .person > summary,
+        .slot summary {
+          display: grid;
+          grid-template-columns: 1rem minmax(0, 1fr) 10rem 5rem 8rem;
+          align-items: center;
+          gap: 0.55rem;
+          font-weight: 450;
+          font-size: 0.92rem;
+          color: inherit;
+        }
+        .person > summary::-webkit-details-marker,
+        .slot summary::-webkit-details-marker {
+          display: none;
+        }
+        .person > summary:before,
+        .slot summary:before {
+          content: "›";
+          font-size: 1.25rem;
+          line-height: 1;
+          text-align: center;
+        }
+        .person[open] > summary:before,
+        .slot[open] summary:before {
+          transform: rotate(90deg);
+        }
+        .person > summary b {
+          text-align: right;
+        }
+        .history > summary strong {
+          font-weight: 500;
+        }
+        .person[open] {
+          background: #f6f9f6;
+          padding-inline: 0.75rem;
+        }
+        .paid {
+          color: #106240;
+        }
+        .warning,
+        .capacity .warning,
+        button:is(
+          [value="remove"],
+          [value="cancel-manual"],
+          [value="template-remove"],
+          [value="release"]
+        ) {
+          color: #943b24;
+        }
+        .status,
+        .errors {
+          padding: 0.8rem;
+          background: #dceee1;
+          margin-bottom: 1rem;
+        }
+        .errors {
+          background: #ffebe5;
+          color: #742716;
+        }
+        label {
+          display: grid;
+          gap: 0.3rem;
+          font-weight: 600;
+        }
+        label:has([type="checkbox"]) {
+          display: flex;
+          gap: 0.75rem;
+          align-items: center;
+          margin: 0.75rem 0;
+        }
+        input,
+        select,
+        button {
+          font: inherit;
+          min-height: 44px;
+          max-width: 100%;
+          border: 1px solid #819187;
+          background: white;
+          color: inherit;
+          border-radius: 6px;
+          padding: 0.5rem 0.7rem;
+        }
+        input,
+        select {
+          width: 100%;
+          font-size: 1rem;
+          accent-color: var(--ink);
+        }
+        input[type="checkbox"] {
+          min-height: 22px;
+          width: 22px !important;
+          height: 22px;
+          flex-shrink: 0;
+        }
+        button {
+          color: var(--ink);
+          cursor: pointer;
+          font-weight: 620;
+        }
+        button:hover:not(:disabled) {
+          background: var(--soft);
+        }
+        button:disabled {
+          opacity: 0.62;
+          cursor: default;
+        }
+        button.primary,
+        button[value="discount"],
+        button[value="edit"],
+        button[value="template-save"],
+        button[value="manual"] {
+          background: var(--ink);
+          color: white;
+          border-color: var(--ink);
+        }
+        button.primary:hover:not(:disabled),
+        button:is(
+            [value="discount"],
+            [value="edit"],
+            [value="template-save"],
+            [value="manual"]
+          ):hover {
+          background: #103328;
+        }
+        :focus-visible {
+          outline: 3px solid #147253;
+          outline-offset: 3px;
+        }
+        .fields {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 1rem;
+          margin: 1rem 0;
+          align-items: end;
+        }
+        .actions {
+          align-items: end;
+          margin-block: 0.6rem;
+        }
+        .library {
+          max-width: 58rem;
+          margin: auto;
+          padding: clamp(1rem, 3vw, 2rem);
+        }
+        .library .actions {
+          margin: 1.2rem 0;
+        }
+        .choices {
+          margin: 1rem 0 2rem;
+          gap: 0.5rem;
+        }
+        .choices a {
+          border: 1px solid var(--rule);
+          padding: 0.6rem 0.9rem;
+          border-radius: 6px;
+        }
+        .weekday {
+          background: var(--soft);
+          padding: 0.65rem;
+          margin-top: 1.4rem;
+        }
+        .slot summary {
+          grid-template-columns: 1rem 4rem 1fr auto;
+        }
+        @media (min-width: 64rem) and (min-height: 45rem) {
+          aside:not(:has(details[open])) {
+            position: sticky;
+            top: 1rem;
+          }
+        }
+        @media (max-width: 68rem) {
+          .person > summary {
+            grid-template-columns: 1rem 1fr auto;
+          }
+          .person > summary b {
+            grid-area: 1/3;
+          }
+          .person > summary span:first-of-type {
+            grid-column: 2;
+          }
+          .session {
+            grid-template-columns: 4rem 1fr;
+          }
+          .capacity {
+            grid-column: 2;
+            text-align: left;
+          }
+          .capacity strong,
+          .capacity b {
+            display: inline;
+            margin-right: 0.3rem;
+          }
+        }
+        .calendar-link {
+          display: none;
+        }
+        .archive > summary {
+          font-size: 0.9rem;
+          color: #526159;
+        }
+        .archive {
+          border-top: 1px solid var(--rule);
+        }
+        @media (max-width: 57rem) {
+          .calendar-link {
+            display: flex;
+            align-items: center;
+            min-height: 44px;
+            font-size: 0.9rem;
+          }
+          .day .line {
+            gap: 0 0.5rem;
+          }
+          .workspace {
+            display: block;
+          }
+          aside {
+            margin-bottom: 1rem;
+          }
+          .month,
+          .months,
+          .legend {
+            max-width: 28rem;
+            margin-inline: auto;
+          }
+        }
+        @media (max-width: 40rem) {
+          main {
+            padding: 0.9rem 0.8rem 3rem;
+          }
+          header.line {
+            gap: 0;
+            font-size: 0.9rem;
+          }
+          nav {
+            justify-content: space-between;
+            gap: 0.2rem;
+            font-size: clamp(0.77rem, 3.55vw, 0.93rem);
+            margin: 0.55rem 0 0.8rem;
+          }
+          .entry,
+          aside,
+          .library {
+            padding: 0.8rem;
+          }
+          .day h2 {
+            font-size: 1.17rem;
+          }
+          .tools,
+          .controls {
+            gap: 0 0.7rem;
+            font-size: 0.875rem;
+          }
+          .session {
+            grid-template-columns: 4rem 1fr;
+            column-gap: 0.45rem;
+          }
+          .slot summary {
+            grid-template-columns: 1rem 4rem 1fr;
+          }
+          .slot span {
+            grid-column: 2/-1;
+          }
+          .fields {
+            grid-template-columns: 1fr;
+          }
+          .person > summary {
+            font-size: 0.855rem;
+            gap: 0.4rem;
+          }
+          .controls > form {
+            margin-left: 0;
+          }
+          .controls summary,
+          .tools summary {
+            display: flex;
+            align-items: center;
+            gap: 0.35rem;
+          }
+          .controls summary:before,
+          .tools summary:before {
+            content: "+";
+          }
+          .controls details[open] > summary:before,
+          .tools details[open] > summary:before {
+            content: "−";
+          }
+        }
+        .adjacent {
+            display: flex;
+            justify-content: space-between;
+            font-size: .9rem;
+        }
+        .adjacent a {
+            display: flex;
+            align-items: center;
+            min-height: 44px;
+        }
+        .adjacent a[rel="next"] { margin-left: auto; }
+        #agenda { scroll-margin-top: 0; }
     </style>
 </head>
 <body>
 <main>
-    <nav aria-label="Event Schedule"><a href="{{ route('home') }}">Event Schedule dashboard</a></nav>
-    <h1>Manage bookings</h1>
+    <header class="line"><h1>Manage bookings</h1><a href="{{ route('home') }}">Event Schedule dashboard</a></header>
+    @php($context = ['date' => $day->toDateString(), 'template' => $selected])
+    <nav aria-label="Booking tools">
+        @foreach (['schedule'=>'Schedule', 'templates'=>'Weekend templates', 'discounts'=>'Discounts'] as $key => $title)
+            <a href="?{{ http_build_query($context + ['panel'=>$key]) }}" @if ($panel === $key) aria-current="page" @endif>{{ $title }}</a>
+        @endforeach
+    </nav>
     @if (session('hot-rocks-status'))
         <p class="status" role="status">{{ session('hot-rocks-status') }}</p>
     @endif
@@ -53,8 +586,23 @@
             <ul>@foreach ($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
         </div>
     @endif
-    <section aria-labelledby="bookings-date">
-        <h2 id="bookings-date">{{ $day->format('F Y') }}</h2>
+
+    @if ($panel === 'schedule')
+    <div class="workspace">
+    <aside tabindex="-1" id="calendar" aria-label="Select a date">
+        @php($prev = $day->startOfMonth()->subMonth())
+        @php($next = $day->startOfMonth()->addMonth())
+        <div class="months">
+            @if ($prev->endOfMonth()->gte($today))
+                <a aria-label="Previous month" href="?date={{ $prev->max($today)->toDateString() }}&amp;template={{ urlencode($selected) }}">‹</a>
+            @else
+                <span></span>
+            @endif
+            <h2>{{ $day->format('F Y') }}</h2>
+            @if ($next->lte($today->addYear()))
+                <a aria-label="Next month" href="?date={{ $next->toDateString() }}&amp;template={{ urlencode($selected) }}">›</a>
+            @endif
+        </div>
         <div class="month" aria-label="Calendar">
             @foreach (['Mo','Tu','We','Th','Fr','Sa','Su'] as $label)<strong>{{ $label }}</strong>@endforeach
             @for ($i = 1; $i < $day->startOfMonth()->isoWeekday(); $i++)<span></span>@endfor
@@ -63,22 +611,30 @@
                 @if ($cell->lt($today) || $cell->gt($today->addYear()))
                     <span>{{ $i }}</span>
                 @else
-                    <a href="?date={{ $cell->toDateString() }}&amp;template={{ urlencode($selected) }}" @if($cell->isSameDay($day)) aria-current="date" @endif>{{ $i }}</a>
+
+                    @php($marked = isset($scheduled[$cell->toDateString()]))
+                    <a href="?date={{ $cell->toDateString() }}&amp;template={{ urlencode($selected) }}#agenda"
+                       class="{{ $marked ? 'scheduled' : '' }} {{ $cell->isSameDay($today) ? 'today' : '' }}"
+                       aria-label="{{ $cell->format('l j F Y') }}{{ $marked ? ', sessions scheduled' : '' }}"
+                       @if($cell->isSameDay($day)) aria-current="date" @endif>{{ $i }}</a>
                 @endif
             @endfor
         </div>
-        <div class="line">
+
+        <div class="line legend"><span>● Sessions scheduled</span><a href="?date={{ $today->toDateString() }}&amp;template={{ urlencode($selected) }}#agenda">Today</a></div>
+        <details><summary>Jump to date</summary>
             <form method="get" action="{{ route('hot-rocks.manage') }}" class="actions">
-                <label>Date <input name="date" type="date" value="{{ $day->toDateString() }}" min="{{ $today->toDateString() }}" required></label>
-                <label>Weekend template
-                    <select name="template">
-                        @foreach (array_keys($library['templates']) as $name)
-                            <option @selected($selected === $name)>{{ $name }}</option>
-                        @endforeach
-                    </select>
-                </label>
+                <label>Date <input name="date" type="date" value="{{ $day->toDateString() }}" min="{{ $today->toDateString() }}" max="{{ $today->addYear()->toDateString() }}" required></label>
+
+                <input type="hidden" name="template" value="{{ $selected }}">
                 <button>View date</button>
             </form>
+
+        </details>
+        <details class="weekend">
+            <summary>Weekend · {{ $friday->format('j M') }} – {{ $friday->addDays(2)->format('j M') }}</summary>
+            <p>Friday to Sunday · {{ $friday->format('j M Y') }} – {{ $friday->addDays(2)->format('j M Y') }}</p>
+            <p>Template: <strong>{{ $selected }}</strong> · <a href="?{{ http_build_query($context + ['panel'=>'templates']) }}">Change</a></p>
             <form method="post" action="{{ route('hot-rocks.manage.update') }}">
                 @csrf
                 <input type="hidden" name="template" value="{{ $selected }}">
@@ -87,8 +643,8 @@
                     Create weekend · {{ $friday->format('j M') }}
                 </button>
             </form>
-        </div>
         @if (!$canCreateWeekend && $friday->gte($today))
+            <p class="warning">Reopening includes individually closed sessions.</p>
             <form method="post" class="actions" action="{{ route('hot-rocks.manage.update') }}">
                 @csrf
                 <input type="hidden" name="template" value="{{ $selected }}">
@@ -98,55 +654,113 @@
             </form>
         @endif
         @if (!$canCreateWeekend)
-            <p class="muted">Choose an empty Friday–Sunday to create a weekend. You can add individual sessions below.</p>
+            <p class="muted">Choose an empty Friday–Sunday to create a weekend. Use Add session or event for individual starts.</p>
         @endif
-    </section>
 
-    @foreach ($days as $date => $entries)
-        <section aria-labelledby="day-{{ $date }}">
-            <div class="line">
-                <h2 id="day-{{ $date }}">{{ \Carbon\CarbonImmutable::parse($date)->format('l j F') }}</h2>
-                @if ($entries)
-                    <form method="post" action="{{ route('hot-rocks.manage.update') }}">
+        </details>
+    </aside>
+    @php($date = $day->toDateString())
+    @php($entries = $days[$date])
+    <section id="agenda" tabindex="-1" aria-labelledby="day-{{ $date }}">
+        <div class="day">
+            <div class="line"><h2 id="day-{{ $date }}">{{ $day->format('l j F Y') }}</h2><a class="calendar-link" href="#calendar">Change date</a></div>
+            <span>{{ count($entries) }} {{ count($entries) === 1 ? 'session' : 'sessions' }} · Local time in Northern Ireland</span>
+        </div>
+        <div class="adjacent">
+            @if ($day->gt($today))
+                <a rel="prev" href="?date={{ $day->subDay()->toDateString() }}&amp;template={{ urlencode($selected) }}#agenda">← {{ $day->subDay()->format('D j M') }}</a>
+            @endif
+            @if ($day->lt($today->addYear()))
+                <a rel="next" href="?date={{ $day->addDay()->toDateString() }}&amp;template={{ urlencode($selected) }}#agenda">{{ $day->addDay()->format('D j M') }} →</a>
+            @endif
+        </div>
+        <div class="tools">
+            <details>
+                <summary>Add session or event · {{ $day->format('j M') }}</summary>
+                <form method="post" action="{{ route('hot-rocks.manage.update') }}">
+                    @csrf
+                <input type="hidden" name="template" value="{{ $selected }}">
+                    <input type="hidden" name="date" value="{{ $date }}">
+                    @include('hot-rocks-bookings::slot-fields', ['slot' => [], 'isTemplate' => false])
+                    <button class="primary" name="action" value="create">Publish session</button>
+                </form>
+            </details>
+
+            @if ($entries)
+            <details>
+                <summary>Day sales · {{ $day->format('j M') }}</summary>
+                <p class="warning">Applies to every session on {{ $day->format('l j F Y') }}, including individually closed sessions.</p>
+                    <form class="actions" method="post" action="{{ route('hot-rocks.manage.update') }}">
                         @csrf
                 <input type="hidden" name="template" value="{{ $selected }}">
                         <input type="hidden" name="date" value="{{ $date }}">
                         <button name="action" value="close-date">Close date to new bookings</button>
                         <button name="action" value="open-date">Reopen all sales for this date</button>
                     </form>
-                @endif
-            </div>
+
+            </details>
+            @endif
+        </div>
             @if ($entries)
                 <ul class="entries">
                     @foreach ($entries as [$event, $sold])
                         @php($ticket = $event->tickets->sole())
+
+                        @php($time = $event->getStartDateTime(null, true, BOOKING_TIMEZONE)->format('H:i'))
                         <li class="entry">
-                            <div class="line">
+                            <div class="session">
+                                <time>{{ $time }}</time>
                                 <div>
-                                    <h3>{{ $event->getStartDateTime(null, true, BOOKING_TIMEZONE)->format('H:i') }} · {{ $event->name }}</h3>
-                                    <p class="muted">
-                                        £{{ number_format($ticket->price, 2) }} per ticket · {{ $sold }}/{{ $ticket->quantity }} booked or held
-                                        @if ($event->dated_closed) · Closed to new bookings @endif
-                                    </p>
+                                    <h3>{{ $event->name }}</h3>
+                                    <div class="muted">{{ $event->durationInMinutes() }} min · £{{ number_format($ticket->price, 2) }} per ticket</div>
                                 </div>
-                                <form method="post" action="{{ route('hot-rocks.manage.update') }}">
-                                    @csrf
-                <input type="hidden" name="template" value="{{ $selected }}">
-                                    <input type="hidden" name="date" value="{{ $date }}">
-                                    <input type="hidden" name="event" value="{{ $event->id }}">
-                                    <button name="action" value="visibility" aria-label="{{ $event->dated_closed ? 'Reopen' : 'Close sales for' }} {{ $event->name }}">
-                                        {{ $event->dated_closed ? 'Reopen' : 'Close sales' }}
-                                    </button>
-                                </form>
+                                <div class="capacity">
+                                    <strong>{{ $sold }} / {{ $ticket->quantity }}</strong> booked or held
+                                    @if ($event->dated_closed)<b class="warning">Sales closed</b>@endif
+                                </div>
                             </div>
-                            @foreach ($online->get($event->id, collect()) as $order)
+                            @php($reservations = $manual->get($event->id, collect()))
+                            @php($blocks = $reservations->where('payment', 'block'))
+
+                            @php($people = $reservations->where('payment', '!=', 'block'))
+                            @php($orders = $online->get($event->id, collect()))
+                            @if ($orders->isNotEmpty() || $people->isNotEmpty())
+                                <h4>Bookings · {{ $time }} · {{ $day->format('j M') }}</h4>
+                            @endif
+                            @foreach ($people as $reservation)
+                                <details class="person">
+                                    <summary><strong>{{ $reservation->name }}</strong><span>Manual · {{ $reservation->guests }} {{ (int) $reservation->guests === 1 ? 'guest' : 'guests' }}</span><span>£{{ number_format($reservation->amount / 100, 2) }}</span><b class="{{ $reservation->paid ? 'paid' : 'warning' }}">{{ $reservation->paid ? 'Paid' : 'Due' }}</b></summary>
+                                    <form method="post" class="actions" action="{{ route('hot-rocks.manage.update') }}">
+                                        @csrf
+                                        <input type="hidden" name="date" value="{{ $date }}">
+                                        <input type="hidden" name="event" value="{{ $event->id }}">
+                                        <input type="hidden" name="reference" value="{{ $reservation->reference }}">
+                                        <span>Payment · {{ $reservation->payment }}</span>
+                                        @unless ($reservation->paid)<button name="action" value="received">Mark paid</button>@endunless
+                                        <button name="action" value="cancel-manual">Cancel without refund</button>
+                                    </form>
+
+                                </details>
+                            @endforeach
+                            @foreach ($orders->partition(fn ($item) => $item->status === 'paid') as $archived => $group)
+                                @if ($archived && $group->isNotEmpty())
+                                    <details class="archive">
+                                        <summary>Cancelled and refunded · {{ $group->count() }}</summary>
+                                @endif
+                                @foreach ($group as $order)
                                 @php($visit = $order->visit)
                                 @php($history = $visit['ownerHistory'] ?? [])
                                 @php($start = $event->getStartDateTime(null, true, BOOKING_TIMEZONE))
                                 @php($free = ownerFreeWindow($start->getTimestamp(), time()))
                                 @php($review = isset($visit['refund']) || !empty($visit['refundRequested']))
-                                <details style="overflow-wrap:anywhere">
-                                    <summary>{{ $order->name }} · {{ $visit['guests'] }} guest(s) · £{{ number_format($visit['amount']/100, 2) }} · {{ ucfirst($order->status) }}</summary>
+
+                                <details class="person {{ $order->status === 'paid' ? '' : 'history' }}">
+                                    <summary>
+                                        <strong>{{ $order->name }}</strong>
+                                        <span>Online · {{ $visit['guests'] }} {{ (int) $visit['guests'] === 1 ? 'guest' : 'guests' }}</span>
+                                        <span>£{{ number_format($visit['amount']/100, 2) }}</span>
+                                        <b class="{{ $order->status !== 'paid' ? 'muted' : ($review ? 'warning' : 'paid') }}">{{ $order->status === 'paid' && $review ? 'Check refund' : ucfirst($order->status) }}</b>
+                                    </summary>
                                     <p>{{ $order->email }} · Reference {{ App\Utils\UrlUtils::encodeId($order->id) }}</p>
                                     @if ($order->discount_amount > 0)
                                         <p>Discount £{{ number_format($order->discount_amount, 2) }}</p>
@@ -195,9 +809,13 @@
                                         @endforeach
                                     @endif
                                 </details>
+                                @endforeach
+                                @if ($archived && $group->isNotEmpty())
+                                    </details>
+                                @endif
                             @endforeach
-                            @php($reservations = $manual->get($event->id, collect()))
-                            @php($blocks = $reservations->where('payment', 'block'))
+
+                            <div class="controls">
                             <details>
                                 <summary>Reserve places @if($blocks->isNotEmpty()) · {{ $blocks->sum('guests') }} reserved @endif</summary>
                                 <p>For guests booked elsewhere. These places count towards shared capacity until released. No payment or email.</p>
@@ -225,17 +843,6 @@
                             </details>
                             <details>
                                 <summary>Manual bookings</summary>
-                                @foreach ($reservations->where('payment', '!=', 'block') as $reservation)
-                                    <form method="post" class="actions" action="{{ route('hot-rocks.manage.update') }}">
-                                        @csrf
-                                        <input type="hidden" name="date" value="{{ $date }}">
-                                        <input type="hidden" name="event" value="{{ $event->id }}">
-                                        <input type="hidden" name="reference" value="{{ $reservation->reference }}">
-                                        <span>{{ $reservation->name }} · {{ $reservation->guests }} guests · £{{ number_format($reservation->amount / 100, 2) }} · {{ $reservation->paid ? 'Paid' : 'Due' }} ({{ $reservation->payment }})</span>
-                                        @unless ($reservation->paid)<button name="action" value="received">Mark paid</button>@endunless
-                                        <button name="action" value="cancel-manual">Cancel without refund</button>
-                                    </form>
-                                @endforeach
                                 @unless ($event->dated_closed)
                                     <form method="post" action="{{ route('hot-rocks.manage.update') }}">
                                         @csrf
@@ -278,27 +885,30 @@
                                     </div>
                                 </form>
                             </details>
+                                <form method="post" action="{{ route('hot-rocks.manage.update') }}">
+                                    @csrf
+                <input type="hidden" name="template" value="{{ $selected }}">
+                                    <input type="hidden" name="date" value="{{ $date }}">
+                                    <input type="hidden" name="event" value="{{ $event->id }}">
+                                    <button name="action" value="visibility" aria-label="{{ $event->dated_closed ? 'Reopen' : 'Close sales for' }} {{ $event->name }} · {{ $time }} · {{ $day->format('j M') }}">
+                                        {{ $event->dated_closed ? 'Reopen' : 'Close sales' }}
+                                    </button>
+                                </form>
+
+                            </div>
                         </li>
                     @endforeach
                 </ul>
             @else
                 <p class="muted">No ticketed sessions on this date.</p>
             @endif
-            <details>
-                <summary>Add session or event</summary>
-                <form method="post" action="{{ route('hot-rocks.manage.update') }}">
-                    @csrf
-                <input type="hidden" name="template" value="{{ $selected }}">
-                    <input type="hidden" name="date" value="{{ $date }}">
-                    @include('hot-rocks-bookings::slot-fields', ['slot' => [], 'isTemplate' => false])
-                    <button class="primary" name="action" value="create">Publish session</button>
-                </form>
-            </details>
-        </section>
-    @endforeach
 
-    <details>
-        <summary>Create discount</summary>
+    </section>
+    </div>
+    @elseif ($panel === 'discounts')
+    <section class="library">
+        <h2>Create discount</h2>
+        <p>For a discount on one start, choose a session from {{ $day->format('j M Y') }} through {{ \Carbon\CarbonImmutable::parse(array_key_last($days))->format('j M Y') }}. Change the date in Schedule to see other starts.</p>
         <form method="post" action="{{ route('hot-rocks.manage.update') }}">
             @csrf
             <input type="hidden" name="date" value="{{ $day->toDateString() }}">
@@ -324,9 +934,18 @@
             </div>
             <button name="action" value="discount">Save discount</button>
         </form>
-    </details>
-    <section aria-labelledby="template-heading">
-        <h2 id="template-heading">Weekend templates · {{ $selected }}</h2>
+
+    </section>
+    @else
+    <section class="library">
+        <h2>Weekend templates</h2>
+        <p>Changes apply only to new weekends. Existing bookings and sessions stay unchanged.</p>
+        <div class="choices">
+            @foreach (array_keys($library['templates']) as $name)
+                <a href="?panel=templates&amp;date={{ $day->toDateString() }}&amp;template={{ urlencode($name) }}" @if ($name === $selected) aria-current="true" @endif>{{ $name }}{{ $name === $library['default'] ? ' · Default' : '' }}</a>
+            @endforeach
+        </div>
+        <div class="line"><h2>{{ $selected }}</h2><a href="?{{ http_build_query($context) }}">Use in schedule →</a></div>
         <form class="actions" method="post" action="{{ route('hot-rocks.manage.update') }}">
             @csrf
                 <input type="hidden" name="template" value="{{ $selected }}">
@@ -337,10 +956,14 @@
                 <button name="action" value="default-template" formnovalidate>Make default</button>
             @endif
         </form>
-        <p>Changes apply when you create a new weekend.</p>
-        @foreach ($template as $index => $slot)
-            <details>
-                <summary>{{ [5 => 'Friday', 6 => 'Saturday', 0 => 'Sunday'][$slot['day']] }} {{ $slot['time'] }} · {{ $types[$slot['service']]['name'] ?? $slot['service'] }}</summary>
+
+        @foreach ([5=>'Friday',6=>'Saturday',0=>'Sunday'] as $weekday => $label)
+            <h3 class="weekday">{{ $label }}</h3>
+            @php($slots = collect($template)->where('day', $weekday)->sortBy('time'))
+            @if ($slots->isEmpty())<p class="muted">No sessions</p>@endif
+            @foreach ($slots as $index => $slot)
+                <details class="slot">
+                    <summary><time>{{ $slot['time'] }}</time><strong>{{ $types[$slot['service']]['name'] ?? $slot['service'] }}</strong><span>{{ $slot['minutes'] }} min · £{{ number_format($slot['price']/100, 2) }} · {{ $slot['quantity'] }} tickets</span></summary>
                 <form method="post" action="{{ route('hot-rocks.manage.update') }}">
                     @csrf
                 <input type="hidden" name="template" value="{{ $selected }}">
@@ -354,6 +977,8 @@
                 </form>
             </details>
         @endforeach
+
+        @endforeach
         <details>
             <summary>Add to template</summary>
             <form method="post" action="{{ route('hot-rocks.manage.update') }}">
@@ -365,6 +990,8 @@
             </form>
         </details>
     </section>
+
+    @endif
 </main>
 <script src="{{ route('hot-rocks.defaults') }}" defer></script>
 </body>
