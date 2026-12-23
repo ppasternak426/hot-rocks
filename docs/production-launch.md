@@ -1,4 +1,4 @@
-# Hot Rocks production launch
+# The Hot Rocks Sauna production launch
 
 **Published 23 December 2026. Sales remain closed.** The current status below supersedes the earlier rehearsal notes. Keep customer records, backups and secrets outside this public repository.
 
@@ -8,12 +8,18 @@
 - [x] Preserved the original WordPress directory and database. Verified the private recovery folder and a restricted compressed export of 65 tables after the production upload. No restore drill was performed.
 - [x] Verified the production calendar, live Stripe destination, activation checks, delivery to the operator inbox, apex CORS and preview rejection. No live charge, refund or signed live delivery was tested.
 - [x] Enabled auto publication and verified the variables. Retired preview with a path and query preserving 301. Checked a fragment in Chrome. Studio remains available.
-- [ ] Before opening sales, reconcile historical bookings and vouchers with the owner, reserve occupied seats, verify overlapping availability, prices and capacity, and confirm the live signing secret and delivery approval. Keep checkout closed until the owner agrees. Monitor the first authorised live booking.
+- [x] Reconciled the archived bookings, protected places, timetable and approved voucher manifest. Verified the deployed management modules and LIVE permission summary. Jacek approved both published policies. See [production audit](booking-verification.md).
 - [x] On 23 December 2026 the original Sanity webhook reached the [skipped preview workflow](https://github.com/ppasternak426/hot-rocks/actions/runs/51310808196). Retargeted it to production. Publishing “Meet Jacek and Andrea!” at 10:40:13 UTC triggered the [production deployment](https://github.com/ppasternak426/hot-rocks/actions/runs/51311823047) at 10:40:15. Verified the new heading and revision on /about/ and /content-revision.txt.
 - [x] Restored “Meet Jacek and Andrea” in Sanity at 10:41:28 UTC. The [automatic restoration](https://github.com/ppasternak426/hot-rocks/actions/runs/51312062762) started at 10:41:30. Both builds and uploads passed. Verified the original heading and matching new revision with and without a query string. The public catalogue still returned zero services.
-- [ ] Observe the next automatic code release from a relevant main push. The webhook test covered content releases only.
+- [x] Verified the [main release](https://github.com/ppasternak426/hot-rocks/actions/runs/51428104720) for the legal pages.
 
-### 23 December 2026 · Preflight
+### Remaining launch gates
+
+- [ ] Keep public checkout paused. Verify a fresh private Schedule backup and arrange a controlled test with explicit authorisation and access limited to the tester. An unlisted public URL is insufficient.
+- [ ] Confirm payment, signed delivery, one booking, one confirmation, stock, move, full refund, voucher restoration and cancellation notice. Check simultaneous attempts to spend the final voucher use in an isolated test. Reconcile any payment before retrying.
+- [ ] Recheck the protected starts, worker and empty public catalogue. Obtain explicit go-live approval, open only agreed inventory and monitor the first orders. If discrepancies appear, pause new sales while keeping webhook reconciliation active.
+
+### Historical preflight · 23 December 2026
 
 - [x] [Build only](https://github.com/ppasternak426/hot-rocks/actions/runs/51287646236) on 66c6a48 passed. Publish skipped. Archive SHA256 `9a466efd4e28b1a57dd4c9325662a743e5170ab6150e5411f20ee62c872ef085`. Extracted files matched run 51183321501. Local Apache served 24 pages and passed 36 redirect cases, www and 404.
 - [x] Rechecked WordPress future bookings and held payments. Repeat at freeze. Keep the reconciliation private. hPanel offered the apex website and database backup dated 22 December 22:30. The separate file archive remains outside the web root with mode 0600.

@@ -2,6 +2,14 @@
 
 This guide records the redesign setup for future maintainers and agents, including checks from 26–27 November 2026. Update it when integrations, access requirements or deployment procedures change. Date new verification and keep secret values and personal booking data out of the repository.
 
+## Latest production controls · 23 December 2026
+
+Sales remain paused. The [closed production audit](booking-verification.md) supersedes historical rehearsal notes. Use the [owner guide](owner-calendar.md) or [print version](owner-bookings.pdf). The 287 timetable starts are staged. Never reopen the three protected starts on 27 December in bulk. Check the quantity when creating another Candlelight event.
+
+The restricted LIVE key now has Write for Charges and Refunds, Checkout Sessions and Payment Intents. Accounts and Webhook Endpoints / Event Destinations have Read. Stripe groups charge and refund writes. Do not grant unrelated access. Confirm the summary after any rotation. Configuration alone does not prove a successful payment or refund.
+
+The public favicon uses the existing logo embedded in /favicon.svg with an ICO fallback. Refresh both link versions when replacing the artwork. Keep the apple touch icon in sync.
+
 ## Calendar and contact updates · 23 December 2026
 
 Schedule now contains dated sessions from the owner’s timetable. Do not regenerate existing weekends. Some closed entries protect legacy bookings only. Check these before using any bulk reopen action. Preserve the blocks when editing times. Blocks use no customer details and do not trigger payments or mail. Only the owner-approved timetable supplies new dates.
@@ -18,7 +26,7 @@ The four marked samples arrived in the operator Gmail inbox. The production work
 
 **Astro is live. Sales remain closed.** [Production release](https://github.com/ppasternak426/hot-rocks/actions/runs/51308973427) deployed 6b93287. SITE_RELEASE_MODE is auto and APEX_READY is true. Both www and preview redirect to the apex with HTTP 301. Keep hostinger-preview for Studio. Do not run a preview deployment over its redirect.
 
-Schedule uses a separate production database with the Hot Rocks Sauna calendar assigned to the administrator. The live Stripe destination is active, sales_open is false and verified_digest was approved on 23 December 2026 after the operator received the SMTP check and confirmed the signing secret source and absence of rotation. The server matched the configured signing secret to the private staged copy, checked the active destination, found no orders or manual entries and verified approval after writing. The temporary cron entry was removed. The regular worker ran again with no console output. Stripe showed no LIVE deliveries. GET returned 405 and an unsigned POST returned 400. A genuine signed LIVE delivery and a customer booking message remain unverified. The activation check reached Gmail. The public catalogue returned no dates. Never remove the live settings to pause sales. The historical sandbox notes below describe earlier states.
+Schedule uses a separate production database with The Hot Rocks Sauna calendar assigned to the administrator. The live Stripe destination is active, sales_open is false and verified_digest was approved on 23 December 2026 after the operator received the SMTP check and confirmed the signing secret source and absence of rotation. The server matched the configured signing secret to the private staged copy, checked the active destination, at activation found no orders or manual entries and verified approval after writing. The temporary cron entry was removed. The regular worker ran again with no console output. Stripe showed no LIVE deliveries. GET returned 405 and an unsigned POST returned 400. A genuine signed LIVE delivery and a customer booking message remain unverified. The activation check reached Gmail. The public catalogue returned no dates. Never remove the live settings to pause sales. The historical sandbox notes below describe earlier states.
 
 The initial schema creation succeeded but the first insert transaction rolled back with SQLSTATE 23000. For a clean import, insert the administrator with a null default_role_id, then the owned role and membership. Set the default calendar inside the same transaction. The follow-up verified all 148 tables and committed the owner, membership, migration metadata and dated settings without test orders or sessions. Keep the two databases separate.
 
@@ -26,7 +34,7 @@ For rollback, pause publication, disable APEX_READY and stop pending jobs. Prese
 
 Use the Schedule website selector in hPanel before opening phpMyAdmin. For read-only verification, select only the sale status, event date, finished flag, test session prefix check and refund state. Scope message checks to the synthetic sale. Avoid exporting the full checkout or customer table. The older closed communal start on 18 December and its paid checkout were confirmed as sandbox via the Stripe session prefix. Older visits can lack the live flag. The worker treats these as sandbox. Preserve test history separately from production.
 
-See the [23 December rehearsal](booking-verification.md). A Stripe refund does not cancel the native ticket. Verify the financial result and cancel separately in Online sales when the place should be released.
+See the [23 December rehearsal](booking-verification.md). Use Manage bookings for online orders. If a refund was initiated outside Schedule, verify its status and reconcile the existing refund before releasing inventory. Never repeat the payment operation.
 
 See [launch checklist](production-launch.md#cutover-checklist) for the ordered switch and recovery procedure. Production builds use Astro at the apex, not the preview build. The separate Studio workflow still uses hostinger-preview. Do not delete that environment when retiring the public preview URL.
 
@@ -202,9 +210,9 @@ The private hot-rocks-pending.json contains account and endpoint IDs, the curren
 5. Keep `sales_open` false until explicit launch approval. Set true atomically when ready. Changes to credentials, SMTP or other bound settings require fresh verification. To pause, set only `sales_open` to false. Keep the file, webhook and worker in place to settle existing reservations. Removing the file selects the preview origin and sandbox mode.
 6. Before release, lint all adapter PHP with PHP 8.3, run `php check-bookings.php`, render the Blade forms on desktop and mobile and exercise reserve, duplicate reference, group capacity, overlapping starts, close, reopen and release. Verify that a block generates neither a sale nor a message. Rehearse invalid keys, wrong Stripe mode, unapproved SMTP settings, paused sales and checkout return handling.
 
-### The Hot Rocks Sauna voucher migration (local implementation, production unverified)
+### The Hot Rocks Sauna voucher migration (production verified)
 
-Keep the private voucher JSON outside Git and public web roots. Install it as `hot-rocks-vouchers.json` beside the private Schedule adapter directory, mode 0600. Deploy the matching checkout, promo, owner sales and management view changes before importing. Run `php import-vouchers.php --check` from the adapter for offline validation. The one-time `--apply` mode requires closed live sales and the production database. It adds a historical usage counter before transactionally inserting 26 records. A duplicate aborts the insert. Remove the private input from the server after verification.
+The initial import is complete. Do not run it again. For a fresh isolated recovery only, keep the private voucher JSON outside Git and public web roots. Install it as `hot-rocks-vouchers.json` beside the private Schedule adapter directory, mode 0600. Deploy the matching checkout, promo, owner sales and management view changes before importing. Run `php import-vouchers.php --check` from the adapter for offline validation. The one-time `--apply` mode requires closed live sales and the production database. It adds a historical usage counter before transactionally inserting 26 records. A duplicate aborts the insert. Remove the private input from the server after verification.
 
 Fixed amounts apply once per order with no carried balance. A missing owner-entered use limit defaults to one. Percentages have no use limit. Services are exact comma-separated catalog slugs in the existing service field, with null for all. Expiry includes the last booking day in local time. Internal reservations use Reserve places in the owner panel. Verify full discounts, partial payments and concurrent last-use attempts before opening sales.
 
@@ -214,8 +222,8 @@ Cancellation requests go to contact@thehotrockssauna.co.uk. Record receipt time 
 
 ### Owner actions on online bookings
 
-Deploy owner-online.php before manage-bookings.php together with the management view, final-checkout.php, final-promo.php and preview-messages.php. The authenticated owner route serialises each checkout and locks the calendar for inventory updates. Refund requests persist before contacting Stripe. A timeout requires an explicit status check. Confirm the restricted key can create refunds before live use. No automatic retries of uncertain refunds. Verify delivery through the scheduled worker. See the owner calendar guide for exceptions.
+Deploy owner-online.php before manage-bookings.php together with the management view, final-checkout.php, final-promo.php and preview-messages.php. The authenticated owner route serialises each checkout and locks the calendar for inventory updates. Refund requests persist before contacting Stripe. A timeout requires an explicit status check. The restricted key has the required write setting. Verify execution on an authorised order. No automatic retries of uncertain refunds. Verify delivery through the scheduled worker. See the owner calendar guide for exceptions.
 
 ### Legal pages
 
-Edit the published Sanity singletons bookingTerms (/terms/) and privacyPolicy (/privacy/). Update the date, separate paragraphs with blank lines and publish. The site uses Visit and contact for the postal address, email and phone. Check both pages and booking links after the production build. Preserve the wording applicable to earlier purchases. The initial text combines the August 2026 WordPress terms with the current booking rules. Owner review remains outstanding for trader/controller identity, late cancellation losses, voucher conditions, provider safeguards and retention practice. Publication does not enable sales.
+Edit the published Sanity singletons bookingTerms (/terms/) and privacyPolicy (/privacy/). Update the date, separate paragraphs with blank lines and publish. The site uses Visit and contact for the postal address, email and phone. Check both pages and booking links after the production build. Preserve the wording applicable to earlier purchases. The initial text combines the August 2026 WordPress terms with the current booking rules. Jacek approved both documents on 23 December 2026. Revisit them if business practices or provider arrangements change. Publication does not enable sales.
