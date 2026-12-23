@@ -62,7 +62,7 @@ function finalPromoQuote(Event $event, array|string $booking, int $guests, strin
     $line = new SaleTicket(['ticket_id' => $ticket->id, 'quantity' => $quantity]);
     $line->setRelation('ticket', $ticket->setRelation('event', $event));
     $subtotal = (int) round($ticket->lineSubtotalAfterVolumeDiscount($quantity) * 100);
-    $ownerPrice = ownerDiscount($event, $code, $subtotal);
+    $ownerPrice = ownerDiscount($event, $code, $subtotal, null, $guests);
     if ($ownerPrice) {
         return $ownerPrice;
     }
@@ -71,13 +71,13 @@ function finalPromoQuote(Event $event, array|string $booking, int $guests, strin
     return finalDiscountedTotal($subtotal, $discount);
 }
 
-function applyFinalPromo(Sale $sale, string $code, int $subtotal): array
+function applyFinalPromo(Sale $sale, string $code, int $subtotal, int $guests): array
 {
     $event = $sale->event;
     if (function_exists('datedInventoryEnabled') && datedInventoryEnabled()) {
         $event->dated_legacy_event_id = DB::table(DATED_SESSIONS)->where('event_id', $event->id)->value('legacy_event_id');
     }
-    $ownerPrice = ownerDiscount($event, $code, $subtotal, $sale);
+    $ownerPrice = ownerDiscount($event, $code, $subtotal, $sale, $guests);
     if ($ownerPrice) {
         return $ownerPrice;
     }
@@ -96,22 +96,25 @@ function applyFinalPromo(Sale $sale, string $code, int $subtotal): array
     return $price;
 }
 
-function ownerPromoPrice(object $rule, string $service, int $subtotal, int $used, string $today): array
+function ownerPromoPrice(object $rule, string $service, int $subtotal, int $used, string $today, int $guests = 1): array
 {
     $fixed = $rule->kind === 'fixed';
-    if ((!$fixed && $rule->kind !== 'percentage')
+    $single = $rule->kind === 'single_percent';
+    if ($guests < 1 || (!$fixed && !$single && $rule->kind !== 'percentage')
         || ($rule->service !== null && !in_array($service, explode(',', $rule->service), true))
         || ($rule->expires && $rule->expires < $today)
         || ($fixed && $used + ($rule->previous_uses ?? 0) >= (int) $rule->max_uses)
         || (!$fixed && $rule->amount > 100)) {
         throw new FinalPromoUnavailable('This code is unavailable for the selected time.');
     }
-    $discount = $fixed ? $rule->amount * 100 : $subtotal * $rule->amount / 100;
+    // Shared sessions are sold per guest. Discount one share of the actual order.
+    $basis = $single ? intdiv($subtotal, $guests) : $subtotal;
+    $discount = $fixed ? $rule->amount * 100 : $basis * $rule->amount / 100;
     return finalDiscountedTotal($subtotal, (int) round($discount));
 }
 
 // One redemption per sale, with the schedule lock serialising concurrent checkouts.
-function ownerDiscount(Event $event, string $code, int $subtotal, ?Sale $sale = null): ?array
+function ownerDiscount(Event $event, string $code, int $subtotal, ?Sale $sale, int $guests): ?array
 {
     if (!datedInventoryEnabled()) {
         return null;
@@ -134,7 +137,7 @@ function ownerDiscount(Event $event, string $code, int $subtotal, ?Sale $sale = 
         // Current read after the rule lock, even under repeatable-read isolation.
         $used = $sale ? $uses->lockForUpdate()->pluck('sales.id')->count() : $uses->count();
     }
-    $price = ownerPromoPrice($rule, $entry->service, $subtotal, $used, now(BOOKING_TIMEZONE)->toDateString());
+    $price = ownerPromoPrice($rule, $entry->service, $subtotal, $used, now(BOOKING_TIMEZONE)->toDateString(), $guests);
     if ($sale) {
         DB::table('hot_rocks_redemptions')->insert(['sale_id' => $sale->id, 'code' => $rule->code]);
         $sale->discount_amount = $price['discount'] / 100;

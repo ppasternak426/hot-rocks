@@ -62,7 +62,7 @@ function reserveFinalCheckout(array $booking, int $guests, string $slot, string 
         if ($sale->status !== 'unpaid' || $amount <= 0 || strtoupper($event->ticket_currency_code) !== 'GBP') {
             throw new RuntimeException('Final checkout must use an unpaid GBP sale');
         }
-        $pricing = $promo === '' ? ['amount' => $amount, 'discount' => 0] : applyFinalPromo($sale, $promo, $amount);
+        $pricing = $promo === '' ? ['amount' => $amount, 'discount' => 0] : applyFinalPromo($sale, $promo, $amount, $guests);
         $amount = $pricing['amount'];
         if ($amount !== $expectedAmount) {
             throw new PreviewPriceChanged($amount, $pricing['discount']);

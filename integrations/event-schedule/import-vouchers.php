@@ -37,14 +37,14 @@ foreach ($records as $row) {
     $fixed = $row['kind'] === 'fixed';
     voucherImportCheck($fixed
         ? is_int($row['max_uses']) && $row['max_uses'] > $row['previous_uses']
-        : in_array($row['kind'], ['internal', 'percentage'], true) && $row['max_uses'] === null && $row['amount'] <= 100);
+        : in_array($row['kind'], ['internal', 'percentage', 'single_percent'], true) && $row['max_uses'] === null && $row['amount'] <= 100);
     $date = $row['expires'];
     voucherImportCheck($date === null || DateTimeImmutable::createFromFormat('!Y-m-d', $date)?->format('Y-m-d') === $date);
     $row['code'] = $code;
     $rows[$code] = $row;
 }
 $counts = array_count_values(array_column($rows, 'kind'));
-voucherImportCheck(count($rows) === 26 && $counts['fixed'] === 18 && $counts['percentage'] === 7 && $counts['internal'] === 1);
+voucherImportCheck(count($rows) === 26 && $counts['fixed'] === 18 && $counts['percentage'] === 5 && $counts['single_percent'] === 2 && $counts['internal'] === 1);
 if (($argv[1] ?? '') === '--check') {
     echo "Validated 18 fixed vouchers, 7 percentages and 1 internal reservation.\n";
     exit;

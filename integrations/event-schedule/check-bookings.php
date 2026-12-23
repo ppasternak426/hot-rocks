@@ -110,4 +110,10 @@ foreach ([[$voucher,'slow-sauna'],[$voucher,'communal',1],[$voucher,'communal',0
     }
     throw new RuntimeException('Ineligible voucher accepted');
 }
+$single = clone $percent;
+$single->kind = 'single_percent';
+foreach ([1, 2, 15] as $guests) {
+    $price = ownerPromoPrice($single, 'communal', 1550 * $guests, 100, '2027-01-31', $guests);
+    verifyBookingRule($price['discount'] === 1550, 'only one guest free');
+}
 echo "Voucher rules passed.\n";
