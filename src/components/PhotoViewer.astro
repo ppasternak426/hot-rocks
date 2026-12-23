@@ -5,30 +5,133 @@
       <path d="M5 5L19 19M19 5L5 19" stroke="currentColor" stroke-width="2" />
     </svg>
   </button>
+  <button type="button" class="prev" aria-label="Previous photo" hidden>
+    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M15 5l-7 7 7 7"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+      />
+    </svg>
+  </button>
+  <button type="button" class="next" aria-label="Next photo" hidden>
+    <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M9 5l7 7-7 7"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+      />
+    </svg>
+  </button>
+  <span class="sr-only" aria-live="polite" aria-atomic="true"></span>
 </dialog>
 <script>
   const viewer = document.querySelector<HTMLDialogElement>("[data-viewer]");
   const photo = viewer?.querySelector("img");
+  const links = Array.from(
+    document.querySelectorAll<HTMLAnchorElement>("[data-enlarge]"),
+  );
   if (viewer && photo) {
-    for (const link of document.querySelectorAll<HTMLAnchorElement>(
-      "[data-enlarge]",
-    )) {
+    const status = viewer.querySelector("span")!;
+    let index = 0;
+    let revision = 0;
+    let outgoing: HTMLImageElement | undefined;
+    const show = async (target: number, direction = 0) => {
+      const current = ++revision;
+      index = (target + links.length) % links.length;
+      const link = links[index];
+      const thumb = link?.querySelector("img");
+      if (!link || !thumb) return;
+      const preview = thumb.currentSrc || thumb.src;
+      const url = link.href + "?w=2400&fit=max&auto=format";
+      if (!viewer.open) {
+        photo.src = preview;
+        photo.alt = thumb.alt;
+        viewer.showModal();
+      }
+      status.textContent = `Photo ${index + 1} of ${links.length}. ${thumb.alt}`;
+      const incoming = new Image();
+      incoming.src = url;
+      try {
+        await incoming.decode();
+      } catch {
+        if (revision !== current) return;
+        incoming.src = preview;
+        try {
+          await incoming.decode();
+        } catch {
+          if (revision === current)
+            status.textContent = "Photo unavailable. Try another photo.";
+          return;
+        }
+      }
+      if (revision !== current || !viewer.open) return;
+      outgoing?.remove();
+      photo.getAnimations().forEach((animation) => animation.cancel());
+      if (
+        direction &&
+        !matchMedia("(prefers-reduced-motion: reduce)").matches
+      ) {
+        const previous = photo.cloneNode(false) as HTMLImageElement;
+        previous.alt = "";
+        photo.before(previous);
+        outgoing = previous;
+        const timing = { duration: 180, easing: "ease-out" };
+        previous.animate([{ opacity: 1 }, { opacity: 0 }], timing).onfinish =
+          () => previous.remove();
+        photo.animate(
+          [
+            { opacity: 0, transform: `translateX(${direction * 10}px)` },
+            { opacity: 1, transform: "none" },
+          ],
+          timing,
+        );
+      }
+      photo.alt = thumb.alt;
+      photo.src = incoming.src;
+    };
+    links.forEach((link, i) => {
       link.addEventListener("click", (event) => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
           return;
-        const thumb = link.querySelector("img");
-        if (!thumb) return;
         event.preventDefault();
-        photo.alt = thumb.alt;
-        photo.src = thumb.currentSrc || thumb.src;
-        photo.srcset = link.href + "?w=2400&fit=max&auto=format";
-        viewer.showModal();
+        void show(i);
+      });
+    });
+    if (links.length > 1) {
+      for (const [selector, step] of [
+        [".prev", -1],
+        [".next", 1],
+      ] as const) {
+        const control = viewer.querySelector<HTMLButtonElement>(selector)!;
+        control.hidden = false;
+        control.addEventListener("click", () => void show(index + step, step));
+      }
+      viewer.addEventListener("keydown", (event) => {
+        if (event.altKey || event.ctrlKey || event.metaKey) return;
+        const step =
+          event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+        if (step) {
+          event.preventDefault();
+          void show(index + step, step);
+        }
       });
     }
-    viewer.addEventListener("click", () => viewer.close());
+    viewer.addEventListener("click", (event) => {
+      if (
+        event.target instanceof Element &&
+        !event.target.closest(".prev,.next")
+      )
+        viewer.close();
+    });
     viewer.addEventListener("close", () => {
-      photo.removeAttribute("srcset");
+      revision++;
+      outgoing?.remove();
+      outgoing = undefined;
       photo.removeAttribute("src");
+      status.textContent = "";
     });
   }
 </script>
@@ -46,10 +149,23 @@
     width: 32px;
     height: 32px;
     border-radius: 50%;
-    background:
-      linear-gradient(white, white) center/14px 2px no-repeat,
-      linear-gradient(white, white) center/2px 14px no-repeat,
-      #12120fba;
+    background: #12120fba
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10' cy='10' r='6.5'/%3E%3Cpath d='M15 15L21 21'/%3E%3C/svg%3E")
+      center/19px no-repeat;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    :global(a[data-enlarge])::after {
+      opacity: 0;
+      transition: opacity 160ms ease-out;
+    }
+    :global(a[data-enlarge]:is(:hover, :focus-visible))::after {
+      opacity: 1;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    :global(a[data-enlarge])::after {
+      transition: none;
+    }
   }
   :global(html:has(dialog[data-viewer][open])) {
     overflow: hidden;
@@ -71,6 +187,8 @@
     background: #11110f;
   }
   img {
+    position: absolute;
+    inset: 0;
     width: 100%;
     height: 100%;
     display: block;
@@ -89,6 +207,29 @@
     background: #12120fe6;
     border: 1px solid #ffffff85;
     cursor: pointer;
+  }
+  button[hidden] {
+    display: none;
+  }
+  .prev,
+  .next {
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  .prev {
+    left: max(1rem, env(safe-area-inset-left));
+    right: auto;
+  }
+  @media (max-width: 40rem) and (orientation: portrait) {
+    .prev,
+    .next {
+      top: auto;
+      bottom: max(1rem, env(safe-area-inset-bottom));
+      transform: none;
+    }
+  }
+  button:hover {
+    background: #332f29;
   }
   button:focus-visible {
     outline: 3px solid white;
