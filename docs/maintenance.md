@@ -2,7 +2,13 @@
 
 This guide records the redesign setup for future maintainers and agents, including checks from 26–27 November 2026. Update it when integrations, access requirements or deployment procedures change. Date new verification and keep secret values and personal booking data out of the repository.
 
-## Release controls as of 22 December 2026
+## Release controls as of 23 December 2026
+
+A separate empty MySQL database and user were created for production on 23 December. The application still points at sandbox. Keep the two databases separate. Before switching, provision credentials privately, verify the production schema, administrator, schedule ownership and templates, and check that all reservation, payment, job and message tables are empty. Bind the private pending configuration to the new database before activation. Never rename the pending file directly.
+
+Use the Schedule website selector in hPanel before opening phpMyAdmin. For read-only verification, select only the sale status, event date, finished flag, test session prefix check and refund state. Scope message checks to the synthetic sale. Avoid exporting the full checkout or customer table. The older closed communal start on 18 December and its paid checkout were confirmed as sandbox via the Stripe session prefix. Older visits can lack the live flag. The worker treats these as sandbox. Preserve test history separately from production.
+
+See the [23 December rehearsal](booking-verification.md). A Stripe refund does not cancel the native ticket. Verify the financial result and cancel separately in Online sales when the place should be released.
 
 See [launch checklist](production-launch.md#cutover-checklist) for the ordered switch and recovery procedure. Production builds use Astro at the apex, not the preview build. The separate Studio workflow still uses hostinger-preview. Do not delete that environment when retiring the public preview URL.
 

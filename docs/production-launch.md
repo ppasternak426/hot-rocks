@@ -6,6 +6,14 @@ Plan prepared 20 December 2026. **Launch blocked.** This is a checklist for the 
 
 **22 December 2026. WordPress remains live.** Production upload is disabled. The owner can add dates later using the [calendar guide](owner-calendar.md). Leave any unreconciled starts closed.
 
+### 23 December 2026 · Preflight
+
+- [x] [Build only](https://github.com/ppasternak426/hot-rocks/actions/runs/51287646236) on 66c6a48 passed. Publish skipped. Archive SHA256 `9a466efd4e28b1a57dd4c9325662a743e5170ab6150e5411f20ee62c872ef085`. Extracted files matched run 51183321501. Local Apache served 24 pages and passed 36 redirect cases, www and 404.
+- [x] Rechecked WordPress future bookings and held payments. Repeat at freeze. Keep the reconciliation private. hPanel offered the apex website and database backup dated 22 December 22:30. The separate file archive remains outside the web root with mode 0600.
+- [x] Both Schedule jobs showed recent minute runs. Laravel reported the queue completed. The booking worker had no console output. Verified its stored messages separately. See [sandbox results](booking-verification.md).
+- [x] Confirmed both Stripe destinations list the required six events. The live destination is disabled. The dedicated key shows Checkout Sessions and Payment Intents write, Accounts, Charges and Refunds, and Webhook Endpoints read. Live writes remain untested.
+- [ ] Verify apex-only deployment and rollback, legacy voucher handling, separate production data and closed-sales activation before publishing. No change to DNS, WordPress, production webhook or release gates.
+
 ### Completed in rehearsal
 
 - [x] Deployed the no-reply adapter to Schedule with sales closed in the pending configuration. Gmail received standalone HR22NR from no-reply with contact as Reply-To. SPF, DKIM and DMARC passed. Automated order delivery remains unverified.
@@ -26,7 +34,7 @@ Plan prepared 20 December 2026. **Launch blocked.** This is a checklist for the 
 
 1. **Owner** — Use phone, email and directions instead of WPForms 109. Defer Omnisend. Preserve historic submissions and consent records privately. Check analytics, other reCAPTCHA dependencies and legacy vouchers. WordPress loads MotoPress appointment forms, Bookly assets and Stripe. Inventory actual callbacks, confirmation links and remaining obligations with the owner before disconnecting anything. Do not remove WunderBook access.
 2. **Operator** — Review the [redirect map](../scripts/production.py). Keep /terms/ and /gallery/. Test /about-us/, /elementor-139/, historical services and category links. The homepage retains #book, #about and #contact and routes #health, #faq and #content in the browser. Review old employee, test service, test location and Elementor landing pages for inbound links. Leave unmapped obsolete pages as 404 unless an appropriate replacement exists.
-3. **Owner** — After receiving the Hostinger download link, store the archive encrypted offline and test restoration on an isolated host with outbound email, callbacks, payments and scheduling disabled. Confirm files, database, login, media and old reservations. Verify the backup can be restored without touching Schedule or Studio. Hostinger limits manual backups to one per 24 hours. Take a final export after freezing sales.
+3. **Owner** — On 23 December the operator was asked to leave offline backup and isolated restore checks to the owner. Neither was independently verified. Confirm files, database, login, media and old reservations. Verify the backup can be restored without touching Schedule or Studio. Hostinger limits manual backups to one per 24 hours. Take a final export after freezing sales.
 4. **Operator** — The production token is stored in hostinger-production. Repeat Check Hostinger access on main after token rotation. This does not confirm upload permission. Verify the hosting plan can serve a static apex and honour .htaccess without deleting the original site, database, mail or subdomains. Rehearse on isolated hosting. Keep APEX_READY unset if the target is still WordPress. Rehearse a successful sandbox payment and signed delivery, refund and cancellation on the current release.
 5. **Operator** — Run Production site on main with publish unchecked. Download the exact candidate, record its commit and revision, check mobile and desktop and agree a rollback window. Reconcile WordPress bookings and Excel, freeze editorial changes and stop old sales only after explicit approval.
 
@@ -116,6 +124,7 @@ References: [Stripe team](https://docs.stripe.com/get-started/account/teams), [k
 
 ## Release log
 
-| Date        | Gate    | Operator | Commit or run                                                                        | Evidence and result                                                                          |
-| ----------- | ------- | -------- | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| 20 Dec 2026 | Sandbox | Codex    | [115](https://github.com/ppasternak426/hot-rocks/actions/runs/50671361406) · 7adab2c | Astro deployed. Schedule tested separately with rollback. [Results](booking-verification.md) |
+| Date        | Gate    | Operator | Commit or run                                                                          | Evidence and result                                                                          |
+| ----------- | ------- | -------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| 20 Dec 2026 | Sandbox | Codex    | [115](https://github.com/ppasternak426/hot-rocks/actions/runs/50671361406) · 7adab2c   | Astro deployed. Schedule tested separately with rollback. [Results](booking-verification.md) |
+| 23 Dec 2026 | Sandbox | Codex    | [Build](https://github.com/ppasternak426/hot-rocks/actions/runs/51287646236) · 66c6a48 | Hosted checkout and refund tested. Apex unchanged.                                           |

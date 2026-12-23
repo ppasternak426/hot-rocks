@@ -1,5 +1,15 @@
 # Booking verification
 
+## 23 December 2026 · Hosted sandbox
+
+- [x] Chrome preview showed the sandbox notice. Selected a one-hour communal visit for one guest at 10:00 GMT on 14 January 2027, £15.50. Review proceeds without a mandatory terms checkbox, as agreed. Stripe showed sandbox and a test session. A decline followed by a successful retry produced one authorisation and capture. Preview confirmed the booking and Schedule showed 1/1 occupied.
+- [x] Stripe reported HTTP 204 for completion, refund creation, update, charge refund and checkout expiry. The test refund showed as full in the adapter and refunded on page reload. The native sale still showed paid and held the seat until separate cancellation. Cancellation changed occupancy to 0/1. Manually replayed completion after refund and cancellation at 08:33:59 UTC. Stripe showed 204 and the page still showed refunded.
+- [x] The private sandbox log contained one confirmation and one cancellation for the test order. Both named the communal session, 14 January 2027 at 10:00 GMT and one guest. No SMTP delivery is expected in sandbox.
+- [x] Two simultaneous API requests for the last place returned one 201 test Checkout and one 409. Availability fell to zero. An earlier explicit checkout cancellation returned capacity to one.
+- [x] The hold started at 08:22:56 UTC. At 08:37:39 there were no places left. At 08:38:20 availability was one and the attempt later showed expired. A separate Stripe browser back link returned to “Checkout cancelled” and 0/1 occupied. Read-only verification showed all five test checkouts finished and no duplicate confirmation or cancellation after replay. Closed the test start without deleting history. The preview catalogue returned zero services.
+- [x] PHP 8.3 offline checks passed for templates, capacity, promotions, destination and refunds. A separate local fixture with a simulated clock and in-memory storage produced one confirmation, change, reminder and cancellation despite repeating each call. Simulated live processing skipped sandbox, legacy and manual test entries.
+- [ ] Repeat on mobile with a populated calendar. Verify hosted change and reminder messages, 3-D Secure authentication and real delivery separately. No live payment or refund was attempted.
+
 ## 20 December 2026 · Schedule sandbox release
 
 [Preview run 115](https://github.com/ppasternak426/hot-rocks/actions/runs/50671361406) built 7adab2c from published Sanity content, uploaded Astro to Hostinger and verified the homepage, booking page and noindex header. The private Schedule adapter and webhook were deployed separately. No production switch or real payment occurred.
@@ -29,5 +39,5 @@
 
 - Repeat the full checkout with inventory on mobile. Check registration, direct links, focus and keyboard access.
 - Publish and retire a dedicated new online event and a new session end to end. Verify the scheduled static rebuild and the separate Events section. No speculative public content was added.
-- Verify Stripe webhook delivery independently of the browser return, failed payments, expiry, refunds, simultaneous last-place orders, reminder and change messages. Exercise discount limits and date scopes. The successful sandbox payment alone does not establish those cases.
+- Verify successful capture without the browser return and hosted reminder and change messages. Exercise discount limits and date scopes. The successful sandbox payment alone does not establish those cases.
 - Review the About page copy and initial dates. Approve the production origin, payment keys, webhook, email delivery, cancellation policy and cutover separately. At this earlier release the checkout accepted only test keys.
