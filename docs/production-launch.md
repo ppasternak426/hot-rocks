@@ -1,6 +1,6 @@
 # The Hot Rocks Sauna production launch
 
-**Published 23 December 2026. Sales remain closed.** The current status below supersedes the earlier rehearsal notes. Keep customer records, backups and secrets outside this public repository.
+**Published and opened for sales on 23 December 2026.** The current status below supersedes the earlier rehearsal notes. Keep customer records, backups and secrets outside this public repository.
 
 ## Cutover checklist
 
@@ -17,13 +17,15 @@
 
 - [x] [Last-use voucher contention and simulated refund](booking-verification.md) passed in an isolated MySQL instance.
 - [x] [Private production backup and isolated restore](booking-verification.md) verified. Protected starts, voucher totals, scheduled jobs, public release and closed checkout checked on 23 December 2026.
-- [ ] Obtain explicit go-live approval. Leave sales closed until then. At opening, confirm the verified configuration is still current, recheck workers and reserved places, and repeat the backup if booking data changed.
+- [x] Sales opened with explicit approval. Public availability matched all 287 intended starts. Both protected Communal starts and the protected Forest View start remained closed. First genuine payment and delivery checks remain outstanding.
 
 Rehearse any further payment or refund tests only in a Stripe sandbox with test credentials and synthetic data. [Stripe testing rules](https://docs.stripe.com/testing#use-test-cards) prohibit live-mode testing with real payment details.
 
 ### First genuine LIVE reservation
 
-1. Keep public checkout paused until approval. Do not bypass the pause or create a synthetic LIVE booking. A private invitation alone does not make a test purchase genuine.
+At 21:07 UTC on 23 December 2026, Schedule Sales showed no orders for upcoming events across all schedules. The active production Stripe destination had no event deliveries. No online order was available to trigger a confirmation. Recheck after the first genuine order. This observation does not verify webhook processing or SMTP delivery.
+
+1. Approval was granted for this launch. For any future reopening keep public checkout paused until approval. Do not bypass the pause or create a synthetic LIVE booking. A private invitation alone does not make a test purchase genuine.
 2. After approval, monitor the first genuine order. Record the booking reference privately. Match the session, guests and net GBP amount in Schedule to the Stripe Checkout Session and PaymentIntent. A zero balance needs no card payment.
 3. For a card payment, confirm one capture, a successful signed webhook delivery to the production endpoint, one paid booking, correct remaining capacity across overlapping starts and one confirmation email. Verify these separately. A browser return alone is insufficient.
 4. Only refund when due on a genuine order and authorised. Match the request time, reference, amount actually paid and any voucher. Use Manage bookings once. On uncertainty, keep places held and check the existing refund in Stripe before using **Check refund and complete cancellation**. Never repeat a refund to resolve a timeout.
