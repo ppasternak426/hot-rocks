@@ -1,18 +1,11 @@
 ---
-import { sitePath } from "../../data/site-path";
+import EventNotice from "../../components/EventNotice.astro";
 import EventCards from "../../components/EventCards.astro";
 import PageIntro from "../../components/PageIntro.astro";
-import { getPublishedEvents } from "../../data/events";
+import { getEventLists } from "../../data/events";
 import SiteLayout from "../../layouts/SiteLayout.astro";
 
-const events = await getPublishedEvents();
-const now = Date.now();
-const upcoming = events.filter(
-  ({ startsAt }) => !startsAt || Date.parse(startsAt) >= now,
-);
-const past = events
-  .filter(({ startsAt }) => startsAt && Date.parse(startsAt) < now)
-  .reverse();
+const { upcoming, past, undated } = await getEventLists();
 ---
 
 <SiteLayout
@@ -21,7 +14,7 @@ const past = events
 >
   <PageIntro
     title="Events at The Hot Rocks Sauna"
-    intro="See what’s coming up at Gawley’s Gate."
+    intro="See what’s coming up and look back at our events by the lough."
   />
 
   <section
@@ -36,27 +29,33 @@ const past = events
       </div>
 
       <EventCards events={upcoming} />
-      {!upcoming.length && (
-        <div data-empty-events>
-          <p>There are no upcoming events listed right now.</p>
-          <div class="actions mt-3">
-            <a class="text-link" href={sitePath("/sessions/#guided-sessions")}>
-              Explore guided rituals
-            </a>
-          </div>
-        </div>
-      )}
+      <EventNotice hidden={upcoming.length > 0} />
     </div>
   </section>
-
-  {past.length > 0 && (
-    <section class="panel toast" aria-labelledby="past-title">
+  {undated.length > 0 && (
+    <section class="panel" aria-labelledby="undated-title">
       <div class="wrap">
         <div class="section-heading">
-          <h2 id="past-title">Past events</h2>
+          <h2 id="undated-title">Dates to be announced</h2>
         </div>
-        <EventCards events={past} />
+        <EventCards events={undated} />
       </div>
     </section>
   )}
+  <section
+    id="past-events"
+    tabindex="-1"
+    class="panel toast"
+    aria-labelledby="past-title"
+  >
+    <div class="wrap">
+      <div class="section-heading">
+        <h2 id="past-title">Past events</h2>
+      </div>
+      <EventCards events={past} />
+      {past.length === 0 && (
+        <p data-empty-archive>Our past events will appear here.</p>
+      )}
+    </div>
+  </section>
 </SiteLayout>

@@ -5,11 +5,9 @@ import FeatureCard from "./FeatureCard.astro";
 
 interface Props {
   events: readonly SaunaEvent[];
-  showPastStatus?: boolean;
 }
 
-const { events, showPastStatus = false } = Astro.props;
-const now = Date.now();
+const { events } = Astro.props;
 ---
 
 <ul class="feature-grid" role="list">
@@ -28,9 +26,6 @@ const now = Date.now();
         >
           {formatEventDate(startsAt)}
         </time>
-        {showPastStatus && startsAt && Date.parse(startsAt) < now && (
-          <span data-past-event>Past event</span>
-        )}
       </FeatureCard>
     ),
   )}

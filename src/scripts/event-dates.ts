@@ -1,6 +1,34 @@
+// A static build can outlive an event. Use Sanity’s timestamp before
+// Schedule replaces the displayed time with UK wall time.
+function refreshEventLists() {
+  const section = document.querySelector("#events, #upcoming-events");
+  if (!section) return;
+  const archive = document.querySelector("#past-events .feature-grid");
+  const now = Date.now();
+  let hasFuture = false;
+  for (const time of section.querySelectorAll<HTMLTimeElement>(
+    "time[datetime]",
+  )) {
+    if (Date.parse(time.dateTime) > now) {
+      hasFuture = true;
+      continue;
+    }
+    const item = time.closest("li");
+    if (item && archive) {
+      archive.prepend(item);
+      document.querySelector("[data-empty-archive]")?.remove();
+    } else item?.remove();
+  }
+  const notice = section.querySelector<HTMLElement>("[data-empty-events]");
+  if (notice) notice.hidden = hasFuture;
+}
+refreshEventLists();
+
 // The scheduler supplies UK wall times. Keep the published date as the offline fallback.
 async function updateEventDates() {
-  const elements = document.querySelectorAll<HTMLElement>("[data-event-date]");
+  const elements = document.querySelectorAll<HTMLElement>(
+    "#events [data-event-date], #upcoming-events [data-event-date]",
+  );
   const api = import.meta.env.PUBLIC_BOOKING_API_URL;
   if (!api || !elements.length) return;
   const url = new URL(api);
@@ -36,15 +64,6 @@ async function updateEventDates() {
         }) +
         " at " +
         live.firstTime;
-    el.closest("li")?.querySelector("[data-past-event]")?.remove();
-    const past = el.closest("[aria-labelledby=past-title]");
-    const card = el.closest("li");
-    const upcoming = document.querySelector("#upcoming-events .feature-grid");
-    if (past && card && upcoming) {
-      upcoming.append(card);
-      document.querySelector("[data-empty-events]")?.remove();
-      if (!past.querySelector("li")) past.remove();
-    }
   }
 }
 void updateEventDates().catch(() => {

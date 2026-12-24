@@ -208,7 +208,7 @@ main p + p {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 1.25rem;
+  gap: 0.75rem 1.25rem;
 }
 
 .section-heading {
@@ -216,7 +216,7 @@ main p + p {
   flex-wrap: wrap;
   align-items: end;
   justify-content: space-between;
-  gap: 0.4rem 1.5rem;
+  gap: 1rem 1.5rem;
   margin-block-end: clamp(1.25rem, 3vw, 2.25rem);
 }
 
@@ -461,6 +461,10 @@ main p + p {
   padding-block: 1rem 1.4rem;
 }
 
+.site-footer-top {
+  row-gap: 0.75rem;
+}
+
 .site-footer-name {
   text-decoration-line: none;
 }
@@ -523,10 +527,13 @@ main p + p {
 }
 
 .editorial-copy h2 + p,
-.editorial-copy .actions,
-.block-copy h2 + p,
-.block-copy .actions {
+.block-copy h2 + p {
   margin-top: 0.75rem;
+}
+
+.editorial-copy .actions,
+.block-copy .actions {
+  margin-top: 1rem;
 }
 
 .editorial-copy p,

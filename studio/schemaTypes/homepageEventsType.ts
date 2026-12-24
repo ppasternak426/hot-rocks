@@ -1,4 +1,4 @@
-import {defineArrayMember, defineField, defineType} from 'sanity'
+import {defineField, defineType} from 'sanity'
 
 export const homepageEventsType = defineType({
   name: 'homepageEvents',
@@ -6,20 +6,14 @@ export const homepageEventsType = defineType({
   type: 'document',
   fields: [
     defineField({
-      name: 'featuredEvents',
-      title: 'Featured events',
+      name: 'emptyMessage',
+      title: 'Message when there are no upcoming events',
       description:
-        'Choose up to three published events and drag to set their order on the homepage. Selected events stay featured after their date until you remove them here.',
-      type: 'array',
-      of: [
-        defineArrayMember({
-          type: 'reference',
-          to: [{type: 'event'}],
-          weak: true,
-          options: {disableNew: true},
-        }),
-      ],
-      validation: (rule) => rule.max(3).unique(),
+        'All published events with a future start time appear automatically. This message appears on the homepage and Events page above the social links from Visit settings.',
+      type: 'text',
+      rows: 3,
+      initialValue:
+        'We don’t have any upcoming events just now. Check back here or follow us on social media for new dates. We’d love to see you by the lough!',
     }),
   ],
 })

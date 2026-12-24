@@ -38,12 +38,6 @@ const eventProjection = `{
 }`;
 
 const eventsQuery = `*[_type == "event"] | order(dateTime(startsAt) asc) ${eventProjection}`;
-const featuredEventsQuery = `coalesce(
-  *[_id == "homepageEvents" && _type == "homepageEvents"][0]
-    .featuredEvents[0...3][]->${eventProjection},
-  []
-)`;
-
 const eventDateFormatter = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "long",
   timeStyle: "short",
@@ -86,12 +80,27 @@ export async function getPublishedEvents(): Promise<SaunaEvent[]> {
   return z.array(eventSchema).parse(events);
 }
 
-export async function getFeaturedEvents(): Promise<SaunaEvent[]> {
-  const selection = await sanityClient.fetch<unknown>(
-    featuredEventsQuery,
+export async function getEventLists(now = Date.now()) {
+  const events = await getPublishedEvents();
+  return {
+    upcoming: events.filter(
+      ({ startsAt }) => startsAt && Date.parse(startsAt) > now,
+    ),
+    past: events
+      .filter(({ startsAt }) => startsAt && Date.parse(startsAt) <= now)
+      .reverse(),
+    undated: events.filter(({ startsAt }) => !startsAt),
+  };
+}
+
+export async function getEventMessage() {
+  const message = await sanityClient.fetch<string | null>(
+    '*[_type == "homepageEvents" && _id == "homepageEvents"][0].emptyMessage',
     {},
     { perspective: "published" },
   );
-  const events = z.array(eventSchema.nullable()).parse(selection);
-  return events.filter((event) => event !== null);
+  return (
+    message?.trim() ||
+    "We don’t have any upcoming events just now. Check back here or follow us on social media for new dates. We’d love to see you by the lough!"
+  );
 }

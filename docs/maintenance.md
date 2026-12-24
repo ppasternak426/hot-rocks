@@ -79,7 +79,7 @@ The connector returned 404 when creating the custom preview site. The signed-in 
 
 ## Sanity
 
-In **Events**, enter a short description for tiles on the homepage and Events page, and a long description for the event’s own page. Tiles omit the description when the short field is blank. Choose the homepage features in **Homepage events**.
+In **Events**, enter a short description for tiles on the homepage and Events page, and a long description for the event’s own page. Tiles omit the description when the short field is blank. Published events with future start times appear automatically on the homepage in chronological order. The Events page keeps past events and undated listings separately. **Homepage events** controls the message shown when no future dates are published. The old featuredEvents selection is ignored.
 
 Run the Studio locally and check its build using the commands in the [README](../README.md). Schema and Studio changes are separate from website deployment. The README documents a Studio deploy command, but verify the intended Studio and access before using it. On 23 December 2026 the Sanity webhook was redirected from preview to production. In the production dataset, published document creates, updates and deletes trigger **Deploy Astro production to Hostinger**. Drafts and release versions are excluded. The webhook calls GitHub's production.yml dispatch endpoint with `{"ref":"main","inputs":{"publish":"true"}}`. Keep authentication headers private. Check the Sanity delivery log, both jobs in GitHub Actions, the live page and `/content-revision.txt` after a change. A successful webhook response confirms dispatch only.
 

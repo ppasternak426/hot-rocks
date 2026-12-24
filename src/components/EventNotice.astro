@@ -1,0 +1,52 @@
+---
+import SocialIcon from "./SocialIcon.astro";
+import { getEventMessage } from "../data/events";
+import { getVisitSettings } from "../data/site-content";
+interface Props {
+  hidden: boolean;
+}
+const [message, { socialProfiles }] = await Promise.all([
+  getEventMessage(),
+  getVisitSettings(),
+]);
+---
+
+<div data-empty-events hidden={Astro.props.hidden}>
+  <p>{message}</p>
+  <div class="social-links">
+    {socialProfiles.map(({ label, href }) => (
+      <a href={href} aria-label={label}>
+        <SocialIcon name={label} />
+      </a>
+    ))}
+  </div>
+</div>
+<style>
+  p {
+    max-width: 57ch;
+    text-wrap: pretty;
+  }
+  .social-links {
+    display: flex;
+    gap: 0.125rem;
+    margin-block-start: 0.75rem;
+    margin-inline-start: -0.625rem;
+  }
+
+  .social-links a {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+  }
+
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .social-links a {
+      transition: transform 180ms ease-out;
+    }
+
+    .social-links a:hover {
+      transform: translateY(-2px);
+    }
+  }
+</style>

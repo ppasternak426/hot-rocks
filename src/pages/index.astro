@@ -9,7 +9,7 @@ import HomeEvents from "../components/HomeEvents.astro";
 import HomeOpinions from "../components/HomeOpinions.astro";
 import LocationMap from "../components/LocationMap.astro";
 import SanityPhoto from "../components/SanityPhoto.astro";
-import { getFeaturedEvents } from "../data/events";
+
 import { benefitHighlights } from "../data/sauna-benefits";
 import { sessionComparison } from "../data/session-comparison";
 import { getHomeContent } from "../data/site-content";
@@ -17,12 +17,10 @@ import { getSessionCatalog } from "../data/sessions";
 import SiteLayout from "../layouts/SiteLayout.astro";
 import "../styles/home.css";
 
-const [content, { featured, all: sessions }, featuredEvents] =
-  await Promise.all([
-    getHomeContent(),
-    getSessionCatalog(),
-    getFeaturedEvents(),
-  ]);
+const [content, { featured, all: sessions }] = await Promise.all([
+  getHomeContent(),
+  getSessionCatalog(),
+]);
 const communalSession = sessions.find(({ id }) => id === "communal");
 const { photo } = content;
 const mobileHeroRatio = 4 / 7;
@@ -110,53 +108,51 @@ const benefitIcons = {
     </div>
   </section>
 
-  {(featured.length > 0 || featuredEvents.length > 0) && (
-    <div class="panel paper">
-      <div class="wrap home-offerings">
-        {featured.length > 0 && (
-          <section id="sessions" aria-labelledby="sessions-title" tabindex="-1">
-            <div class="section-heading">
-              <div>
-                <h2 id="sessions-title">{content.sessionsHeading}</h2>
-                <p>
-                  {communalSession && recommendation ? (
-                    <>
-                      {sessionsIntroStart}
-                      <a href={sitePath(`/sessions/${communalSession.id}/`)}>
-                        {recommendation}
-                      </a>
-                      {sessionsIntroEnd}
-                    </>
-                  ) : (
-                    content.sessionsIntro
-                  )}
-                </p>
-              </div>
-              <a class="text-link" href={sitePath("/sessions/")}>
-                See all sessions
-              </a>
+  <div class="panel paper">
+    <div class="wrap home-offerings">
+      {featured.length > 0 && (
+        <section id="sessions" aria-labelledby="sessions-title" tabindex="-1">
+          <div class="section-heading">
+            <div>
+              <h2 id="sessions-title">{content.sessionsHeading}</h2>
+              <p>
+                {communalSession && recommendation ? (
+                  <>
+                    {sessionsIntroStart}
+                    <a href={sitePath(`/sessions/${communalSession.id}/`)}>
+                      {recommendation}
+                    </a>
+                    {sessionsIntroEnd}
+                  </>
+                ) : (
+                  content.sessionsIntro
+                )}
+              </p>
             </div>
-            <ul class="feature-grid" role="list">
-              {featured.map(({ id, name, summary, image }) => (
-                <FeatureCard
-                  href={sitePath(`/sessions/${id}/`)}
-                  headingId={
-                    id === featured[0]?.id
-                      ? "featured-session-title"
-                      : `choice-${id}`
-                  }
-                  title={sessionComparison[id]?.displayName ?? name}
-                  description={summary}
-                  image={image}
-                />
-              ))}
-            </ul>
-          </section>
-        )}
-        <HomeEvents events={featuredEvents} />
-      </div>
+            <a class="text-link" href={sitePath("/sessions/")}>
+              See all sessions
+            </a>
+          </div>
+          <ul class="feature-grid" role="list">
+            {featured.map(({ id, name, summary, image }) => (
+              <FeatureCard
+                href={sitePath(`/sessions/${id}/`)}
+                headingId={
+                  id === featured[0]?.id
+                    ? "featured-session-title"
+                    : `choice-${id}`
+                }
+                title={sessionComparison[id]?.displayName ?? name}
+                description={summary}
+                image={image}
+              />
+            ))}
+          </ul>
+        </section>
+      )}
+      <HomeEvents />
     </div>
-  )}
+  </div>
 
   <section
     id="benefits"

@@ -1,59 +1,49 @@
 ---
 import { sitePath } from "../data/site-path";
-import { formatCompactEventDate, type SaunaEvent } from "../data/events";
+import { formatCompactEventDate, getEventLists } from "../data/events";
 import EventCards from "./EventCards.astro";
 
-interface Props {
-  events: readonly SaunaEvent[];
-}
-
-const { events } = Astro.props;
-const now = Date.now();
+import EventNotice from "./EventNotice.astro";
+const { upcoming: events } = await getEventLists();
 ---
 
-{events.length > 0 && (
-  <section id="events" aria-labelledby="home-events-title">
-    <div class="section-heading">
-      <h2 id="home-events-title">Featured events</h2>
-      <a class="text-link" href={sitePath("/events/")}>
-        See all events
-      </a>
-    </div>
-    <div class="home-event-cards">
-      <EventCards events={events} showPastStatus />
-    </div>
-    <ul class="home-event-list ruled-list" role="list">
-      {events.map(({ slug, title, shortDescription, salesMode, startsAt }) => {
-        const { day, time } = formatCompactEventDate(startsAt);
-        return (
-          <li>
-            <a href={sitePath(`/events/${slug}/`)}>
-              <time
-                data-event-date={salesMode === "online" ? slug : undefined}
-                datetime={startsAt}
-              >
-                <span>{day}</span>
-                <span>{time}</span>
-              </time>
-              <span>
-                <span class="home-event-name">{title}</span>
-                {shortDescription && (
-                  <small class="home-event-description">
-                    {shortDescription}
-                  </small>
-                )}
-                {startsAt && Date.parse(startsAt) < now && (
-                  <small data-past-event>Past event</small>
-                )}
-              </span>
-              <span class="feature-card-arrow" aria-hidden="true"></span>
-            </a>
-          </li>
-        );
-      })}
-    </ul>
-  </section>
-)}
+<section id="events" aria-labelledby="home-events-title">
+  <div class="section-heading">
+    <h2 id="home-events-title">Upcoming events</h2>
+    <a class="text-link" href={sitePath("/events/#past-events")}>
+      Explore past events
+    </a>
+  </div>
+  <div class="home-event-cards">
+    <EventCards events={events} />
+  </div>
+  <ul class="home-event-list ruled-list" role="list">
+    {events.map(({ slug, title, shortDescription, salesMode, startsAt }) => {
+      const { day, time } = formatCompactEventDate(startsAt);
+      return (
+        <li>
+          <a href={sitePath(`/events/${slug}/`)}>
+            <time
+              data-event-date={salesMode === "online" ? slug : undefined}
+              datetime={startsAt}
+            >
+              <span>{day}</span>
+              <span>{time}</span>
+            </time>
+            <span>
+              <span class="home-event-name">{title}</span>
+              {shortDescription && (
+                <small class="home-event-description">{shortDescription}</small>
+              )}
+            </span>
+            <span class="feature-card-arrow" aria-hidden="true"></span>
+          </a>
+        </li>
+      );
+    })}
+  </ul>
+  <EventNotice hidden={events.length > 0} />
+</section>
 
 <style>
   .home-event-list {
